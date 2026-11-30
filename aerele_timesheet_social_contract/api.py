@@ -11,8 +11,8 @@ from aerele_timesheet_social_contract.compliance import (
 
 @frappe.whitelist(methods=["POST"])
 def run_audit_for_week(week_start: str) -> str:
-	"""Queues the audit for one week. For the panel, e.g. to re-run a week after fixing data."""
-	frappe.only_for([PANEL_ROLE, "System Manager"])
+	"""Queues the audit for one week. For the panel and HR, e.g. to re-run a week after fixing data."""
+	frappe.only_for([PANEL_ROLE, "System Manager", "HR Manager"])
 
 	settings = get_settings()
 	week_start = getdate(week_start)
