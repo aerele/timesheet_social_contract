@@ -20,9 +20,6 @@ from aerele_timesheet_social_contract.compliance import (
 
 
 class TimesheetComplianceAudit(Document):
-	# Additional Salary and appeals point back at the audit; cancelling the audit handles them itself.
-	ignore_linked_doctypes = ("Additional Salary", "Timesheet Contribution Appeal")
-
 	def validate(self):
 		self.validate_week()
 		self.validate_duplicate()
@@ -38,6 +35,9 @@ class TimesheetComplianceAudit(Document):
 			self.make_contribution_salary()
 
 	def on_cancel(self):
+		# Additional Salary and appeals point back at the audit; cancelling the audit handles them itself.
+		# Frappe reads this list from the document instance, so a class attribute would be ignored.
+		self.ignore_linked_doctypes = ("Additional Salary", "Timesheet Contribution Appeal")
 		self.reverse_contribution_salary()
 
 	def validate_week(self):
