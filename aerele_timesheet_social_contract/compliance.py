@@ -238,18 +238,16 @@ class WeekContext:
 			return False
 		return True
 
-	def _is_scheduled_working_day(self, employee, day: date) -> bool:
-		return (
-			self._is_employed(employee, day)
-			and day not in self.holidays.get(employee.name, set())
-			and day not in self.leave_days.get(employee.name, set())
-		)
+	def _is_holiday_list_working_day(self, employee, day: date) -> bool:
+		return self._is_employed(employee, day) and day not in self.holidays.get(employee.name, set())
 
 	def _month_last_working_day(self, employee, day: date) -> date | None:
+		# Leave is ignored here: it is often applied after an earlier day's deadline has passed,
+		# and must not turn that day into the month end after the fact.
 		month_end = get_last_day(day)
 		candidate = month_end
 		while candidate >= max(month_end - timedelta(days=MONTH_END_LOOKBACK_DAYS), self.range_start):
-			if self._is_scheduled_working_day(employee, candidate):
+			if self._is_holiday_list_working_day(employee, candidate):
 				return candidate
 			candidate -= timedelta(days=1)
 		return None

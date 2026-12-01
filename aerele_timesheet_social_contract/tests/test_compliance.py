@@ -172,6 +172,26 @@ class TestCompliance(UnitTestCase):
 		next_day = self.evaluate(week_start=week, logs=[log(tuesday, at(tuesday + timedelta(days=1), 23))])
 		self.assertEqual(next_day["days"][1]["compliant"], 1)
 
+	def test_leave_does_not_move_month_end(self, _tz):
+		# Leave on Monday 30 Nov, applied after Friday 27 Nov was submitted on Saturday.
+		# Friday keeps the usual Saturday-night deadline.
+		week = date(2026, 11, 23)
+		friday = week + timedelta(days=4)
+		result = self.evaluate(
+			week_start=week,
+			logs=[log(friday, at(friday + timedelta(days=1), 18))],
+			leave_days={date(2026, 11, 30)},
+		)
+		self.assertEqual(result["days"][4]["deadline"], datetime(2026, 11, 28, 23, 59, 59))
+		self.assertEqual(result["days"][4]["compliant"], 1)
+
+	def test_relieving_date_is_month_end(self, _tz):
+		# Relieved on Friday 27 Nov: Friday is the last working day, so it is due the same day.
+		week = date(2026, 11, 23)
+		friday = week + timedelta(days=4)
+		result = self.evaluate(week_start=week, employee={"relieving_date": friday})
+		self.assertEqual(result["days"][4]["deadline"], datetime(2026, 11, 27, 23, 59, 59))
+
 	def test_minimum_hours(self, _tz):
 		settings = make_settings(minimum_hours_per_day=4)
 		result = self.evaluate(logs=[log(d, at(d), hours=2) for d in weekdays()], settings=settings)

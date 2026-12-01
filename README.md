@@ -19,7 +19,7 @@ Every Sunday it audits the previous Monday to Sunday for each employee, counts t
 ### How a day is judged
 
 - **Working day**: a day that is not a holiday (from the employee's Holiday List Assignment) and not approved full-day leave, within joining and relieving dates, on or after the effective date. Any day with a timesheet entry (draft or submitted) is also a working day, including holidays and leave days. Half-day leave is still a working day.
-- **Deadline**: the work date plus Grace Days (default 1, so the next calendar day) at Deadline Time (23:59:59) in the Deadline Time Zone (Asia/Kolkata). From the employee's last scheduled working day of the month onwards, the deadline is the same day.
+- **Deadline**: the work date plus Grace Days (default 1, so the next calendar day) at Deadline Time (23:59:59) in the Deadline Time Zone (Asia/Kolkata). From the last working day of the month on the employee's Holiday List (within joining and relieving dates) onwards, the deadline is the same day. Approved leave does not move this day.
 - **Compliant**: submitted entries for that date whose Submitted On is before the deadline add up to more than zero hours (or to the Minimum Hours per Day when that is set). Drafts and cancelled timesheets don't count.
 - **Contribution**: non-compliant days x Base Amount x Per-Day Factor. If every working day of the week is non-compliant: Base Amount x Full-Week Factor. Capped per employee per calendar month (by audit date).
 
