@@ -30,15 +30,84 @@ class TimesheetContributionAppeal(Document):
 
 	def on_submit(self):
 		if self.decision == "Accepted":
-			audit = frappe.get_doc(AUDIT_DOCTYPE, self.audit)
-			if audit.docstatus == 1:
-				# Cancelling reverses the contribution: the Additional Salary is cancelled, or
-				# refunded in the next payroll if it was already deducted.
-				audit.flags.ignore_permissions = True
-				audit.add_comment(
-					"Info", _("Cancelled after appeal {0} was accepted by the panel.").format(self.name)
+			self._cancel_audit(_("Cancelled after appeal {0} was accepted by the panel.").format(self.name))
+
+	def on_cancel(self):
+		# Cancelling an appeal reverses its decision.
+		if self.decision == "Accepted":
+			self._recharge_audit()
+		elif self.decision == "Rejected":
+			self._cancel_audit(
+				_("Cancelled after rejected appeal {0} was withdrawn by the panel.").format(self.name)
+			)
+
+	def _cancel_audit(self, comment: str):
+		audit = frappe.get_doc(AUDIT_DOCTYPE, self.audit)
+		if audit.docstatus != 1:
+			return
+
+		# Cancelling reverses the contribution: the Additional Salary is cancelled, or refunded in
+		# the next payroll if it was already deducted. Only the Timesheet Panel and System Managers
+		# can submit or cancel an appeal, so the audit is cancelled without the user's audit rights.
+		audit.flags.ignore_permissions = True
+		audit.add_comment("Info", comment)
+		audit.cancel()
+
+	def _recharge_audit(self):
+		"""Charges the week again after an accepted appeal is withdrawn.
+
+		The new audit is recalculated from current data, so it can differ from the cancelled one,
+		and it is posted today, so it counts toward this month's cap. A refund already made for the
+		old audit stays, and the new audit deducts again.
+		"""
+		old = frappe.db.get_value(
+			AUDIT_DOCTYPE, self.audit, ["name", "docstatus", "employee", "week_start"], as_dict=True
+		)
+		if not old or old.docstatus != 2:
+			return
+
+		existing = frappe.db.get_value(
+			AUDIT_DOCTYPE,
+			{"employee": old.employee, "week_start": old.week_start, "docstatus": ["<", 2]},
+			"name",
+		)
+		if existing:
+			frappe.msgprint(
+				_("Audit {0} already covers this week, so no new audit was created.").format(
+					frappe.get_desk_link(AUDIT_DOCTYPE, existing)
 				)
-				audit.cancel()
+			)
+			return
+
+		audit = frappe.new_doc(AUDIT_DOCTYPE)
+		audit.update(
+			{
+				"employee": old.employee,
+				"week_start": old.week_start,
+				"posting_date": nowdate(),
+				"amended_from": old.name,
+			}
+		)
+		# Same authorisation as _cancel_audit: only the panel and System Managers reach this.
+		audit.flags.ignore_permissions = True
+		audit.insert()
+		audit.add_comment(
+			"Info", _("Created after accepted appeal {0} was withdrawn by the panel.").format(self.name)
+		)
+		audit.submit()
+
+		frappe.get_doc(AUDIT_DOCTYPE, old.name).add_comment(
+			"Info", _("Re-audited as {0} after appeal {1} was withdrawn.").format(audit.name, self.name)
+		)
+		self.add_comment("Info", _("Re-audited as {0}.").format(audit.name))
+		frappe.msgprint(
+			_(
+				"The week was audited again as {0}, from current timesheets and leave: contribution {1}."
+			).format(
+				frappe.get_desk_link(AUDIT_DOCTYPE, audit.name),
+				frappe.format_value(audit.contribution, {"fieldtype": "Currency"}),
+			)
+		)
 
 	def validate_audit(self):
 		audit = frappe.db.get_value(
