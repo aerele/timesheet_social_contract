@@ -11,11 +11,17 @@ import frappe
 from frappe.tests import UnitTestCase
 
 from aerele_timesheet_social_contract.compliance import (
+	ACCEPTED,
+	PARTLY_ACCEPTED,
+	REJECTED,
 	WeekContext,
+	appeal_decision,
 	apply_monthly_cap,
 	calculate_contribution,
+	decide_days,
 	get_deadline,
 	get_latest_auditable_week_end,
+	summarise_days,
 )
 from aerele_timesheet_social_contract.timesheet import stamp_rows
 
@@ -287,3 +293,92 @@ class TestSubmissionStamps(UnitTestCase):
 		stamp_rows(amended, original, now)
 
 		self.assertEqual([r.sc_submitted_on for r in amended], [t1, t2, now])
+
+
+def day(on, working=1, compliant=0, waived=0):
+	return frappe._dict(date=on, is_working_day=working, compliant=compliant, waived=waived)
+
+
+class TestAppealDays(UnitTestCase):
+	"""Panel decisions per day, and what waiving days does to the week's contribution."""
+
+	FRI, SUN = date(2026, 11, 13), date(2026, 11, 15)
+
+	def week_of_late_days(self, waived=()):
+		start = date(2026, 11, 2)
+		return [day(start + timedelta(days=i), waived=int(i in waived)) for i in range(5)]
+
+	def test_waiving_keeps_the_full_week_rule_for_what_remains(self):
+		settings = make_settings()
+		self.assertEqual(summarise_days(self.week_of_late_days(), settings)["calculated_contribution"], 5000)
+		one_waived = summarise_days(self.week_of_late_days(waived=(0,)), settings)
+		self.assertEqual(one_waived["calculated_contribution"], 3000)
+		self.assertEqual(one_waived["working_days"], 5)
+		self.assertEqual(one_waived["non_compliant_days"], 4)
+		self.assertEqual(
+			summarise_days(self.week_of_late_days(waived=range(5)), settings)["calculated_contribution"], 0
+		)
+
+	def test_week_of_9_nov_waiving_sunday(self):
+		# Holiday Monday, compliant Tuesday to Thursday, late Friday and late worked Sunday.
+		days = [
+			day(date(2026, 11, 9), working=0),
+			*[day(date(2026, 11, d), compliant=1) for d in (10, 11, 12)],
+			day(self.FRI),
+			day(date(2026, 11, 14), working=0),
+			day(self.SUN),
+		]
+		self.assertEqual(summarise_days(days, make_settings())["calculated_contribution"], 1500)
+		days[-1].waived = 1
+		result = summarise_days(days, make_settings())
+		self.assertEqual(result["calculated_contribution"], 750)
+		self.assertEqual(result["compliant_days"], 4)
+
+	def test_undated_votes_decide_every_day(self):
+		votes = [("a", None, "Accept"), ("b", None, "Accept")]
+		results = decide_days([self.FRI, self.SUN], votes, 2)
+		self.assertEqual(results, {self.FRI: ACCEPTED, self.SUN: ACCEPTED})
+		self.assertEqual(appeal_decision(results), ACCEPTED)
+
+		rejected = decide_days([self.FRI, self.SUN], [("a", None, "Reject"), ("b", None, "Reject")], 2)
+		self.assertEqual(appeal_decision(rejected), REJECTED)
+
+	def test_one_vote_is_not_a_decision(self):
+		results = decide_days([self.FRI, self.SUN], [("a", None, "Reject")], 2)
+		self.assertEqual(appeal_decision(results), "")
+
+	def test_split_by_day_is_partly_accepted(self):
+		votes = [
+			("a", self.FRI, "Reject"),
+			("b", self.FRI, "Reject"),
+			("a", self.SUN, "Accept"),
+			("b", self.SUN, "Accept"),
+		]
+		results = decide_days([self.FRI, self.SUN], votes, 2)
+		self.assertEqual(results, {self.FRI: REJECTED, self.SUN: ACCEPTED})
+		self.assertEqual(appeal_decision(results), PARTLY_ACCEPTED)
+
+	def test_dated_vote_replaces_the_members_blank_vote(self):
+		# Both reject everything, except that both accept Sunday.
+		votes = [
+			("a", None, "Reject"),
+			("b", None, "Reject"),
+			("a", self.SUN, "Accept"),
+			("b", self.SUN, "Accept"),
+		]
+		results = decide_days([self.FRI, self.SUN], votes, 2)
+		self.assertEqual(results, {self.FRI: REJECTED, self.SUN: ACCEPTED})
+
+	def test_mixed_blank_and_dated_votes_can_leave_a_day_undecided(self):
+		results = decide_days([self.FRI, self.SUN], [("a", None, "Accept"), ("b", self.SUN, "Accept")], 2)
+		self.assertEqual(results, {self.FRI: "", self.SUN: ACCEPTED})
+		self.assertEqual(appeal_decision(results), "")
+
+	def test_accept_wins_a_tie_as_before(self):
+		votes = [("a", None, "Accept"), ("b", None, "Accept"), ("c", None, "Reject"), ("d", None, "Reject")]
+		self.assertEqual(decide_days([self.FRI], votes, 2), {self.FRI: ACCEPTED})
+
+	def test_without_late_days_all_votes_make_one_decision(self):
+		results = decide_days([], [("a", None, "Accept"), ("b", None, "Accept")], 2)
+		self.assertEqual(results, {None: ACCEPTED})
+		self.assertEqual(appeal_decision(results), ACCEPTED)

@@ -15,7 +15,16 @@ from frappe.utils import cint, flt, get_last_day, get_system_timezone, get_time,
 
 SETTINGS_DOCTYPE = "Timesheet Social Contract Settings"
 AUDIT_DOCTYPE = "Timesheet Compliance Audit"
+AUDIT_DAY_DOCTYPE = "Timesheet Compliance Audit Day"
+APPEAL_DOCTYPE = "Timesheet Contribution Appeal"
 PANEL_ROLE = "Timesheet Panel"
+
+# Panel votes, and the decision they lead to for one day or a whole appeal.
+ACCEPT = "Accept"
+REJECT = "Reject"
+ACCEPTED = "Accepted"
+PARTLY_ACCEPTED = "Partly Accepted"
+REJECTED = "Rejected"
 
 # How far back from a month end we look to find the last working day of the month.
 MONTH_END_LOOKBACK_DAYS = 14
@@ -63,6 +72,61 @@ def calculate_contribution(working_days: int, non_compliant_days: int, settings)
 		return flt(base * flt(settings.full_week_factor), 2)
 
 	return flt(non_compliant_days * base * flt(settings.per_day_factor), 2)
+
+
+def summarise_days(days, settings) -> dict:
+	"""Totals for a week's day rows (dicts or child rows). A day waived by the panel after an appeal
+	stays a working day but is no longer charged, so the full-week rule applies to what remains."""
+	working = [d for d in days if cint(d.get("is_working_day"))]
+	charged = [d for d in working if not cint(d.get("compliant")) and not cint(d.get("waived"))]
+	return {
+		"working_days": len(working),
+		"compliant_days": len(working) - len(charged),
+		"non_compliant_days": len(charged),
+		"calculated_contribution": calculate_contribution(len(working), len(charged), settings),
+	}
+
+
+def decide_days(appealed_dates: list, votes: list, required: int) -> dict:
+	"""Panel decision for each appealed day.
+
+	`votes` holds (panel_member, date or None, vote). A vote without a date covers every appealed
+	day; a member's dated vote replaces their undated one for that day. A day is decided once
+	`required` votes agree. Without any appealed day, all votes count as one decision.
+	"""
+	required = cint(required) or 2
+	undated = {member: vote for member, day, vote in votes if not day}
+	dated: dict = {}
+	for member, day, vote in votes:
+		if day:
+			dated.setdefault(getdate(day), {})[member] = vote
+
+	results = {}
+	for day in appealed_dates or [None]:
+		day = getdate(day) if day else None
+		cast = {**undated, **dated.get(day, {})} if day else dict(undated)
+		accepts = sum(1 for vote in cast.values() if vote == ACCEPT)
+		rejects = sum(1 for vote in cast.values() if vote == REJECT)
+		if accepts >= required:
+			results[day] = ACCEPTED
+		elif rejects >= required:
+			results[day] = REJECTED
+		else:
+			results[day] = ""
+	return results
+
+
+def appeal_decision(day_results: dict) -> str:
+	"""Accepted or Rejected when every day agrees, Partly Accepted when they differ, blank while
+	any day is still undecided."""
+	outcomes = set(day_results.values())
+	if not outcomes or "" in outcomes:
+		return ""
+	if outcomes == {ACCEPTED}:
+		return ACCEPTED
+	if outcomes == {REJECTED}:
+		return REJECTED
+	return PARTLY_ACCEPTED
 
 
 def get_contribution_already_charged(employee: str, posting_date, exclude: str | None = None) -> float:
@@ -276,17 +340,7 @@ class WeekContext:
 			logs = logs_by_day.get(day, [])
 			days.append(self._evaluate_day(employee, day, logs, effective_from, min_hours))
 
-		working = [d for d in days if d["is_working_day"]]
-		non_compliant = [d for d in working if not d["compliant"]]
-		return {
-			"days": days,
-			"working_days": len(working),
-			"compliant_days": len(working) - len(non_compliant),
-			"non_compliant_days": len(non_compliant),
-			"calculated_contribution": calculate_contribution(
-				len(working), len(non_compliant), self.settings
-			),
-		}
+		return {"days": days, **summarise_days(days, self.settings)}
 
 	def _evaluate_day(self, employee, day: date, logs: list[dict], effective_from: date, min_hours: float):
 		row = {

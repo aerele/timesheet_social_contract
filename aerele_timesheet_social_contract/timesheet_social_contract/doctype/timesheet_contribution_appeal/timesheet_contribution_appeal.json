@@ -18,6 +18,8 @@
   "section_panel",
   "votes",
   "decision",
+  "day_decisions",
+  "revised_audit",
   "decision_remarks",
   "amended_from"
  ],
@@ -107,9 +109,27 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Decision",
-   "options": "\nAccepted\nRejected",
+   "options": "\nAccepted\nPartly Accepted\nRejected",
    "permlevel": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "day_decisions",
+   "fieldtype": "Small Text",
+   "label": "Decision by Day",
+   "read_only": 1,
+   "no_copy": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "revised_audit",
+   "fieldtype": "Link",
+   "options": "Timesheet Compliance Audit",
+   "label": "Audit After Waiver",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "revised_audit",
+   "permlevel": 1
   },
   {
    "fieldname": "decision_remarks",
@@ -130,7 +150,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-10 18:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timesheet Social Contract",
  "name": "Timesheet Contribution Appeal",
