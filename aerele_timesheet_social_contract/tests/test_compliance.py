@@ -19,8 +19,10 @@ from aerele_timesheet_social_contract.compliance import (
 	apply_monthly_cap,
 	calculate_contribution,
 	decide_days,
+	describe_missed_day,
 	get_deadline,
 	get_latest_auditable_week_end,
+	missing_vote_rows,
 	summarise_days,
 )
 from aerele_timesheet_social_contract.timesheet import stamp_rows
@@ -382,3 +384,51 @@ class TestAppealDays(UnitTestCase):
 		results = decide_days([], [("a", None, "Accept"), ("b", None, "Accept")], 2)
 		self.assertEqual(results, {None: ACCEPTED})
 		self.assertEqual(appeal_decision(results), ACCEPTED)
+
+
+class TestAppealForm(UnitTestCase):
+	"""What the appeal fills in by itself: the panel's empty vote rows and each missed day's evidence."""
+
+	FRI, SUN = date(2026, 11, 13), date(2026, 11, 15)
+	PANEL = ("a@x", "b@x", "c@x")
+
+	def test_a_row_for_each_member_and_day(self):
+		rows = missing_vote_rows(self.PANEL, [self.FRI, self.SUN], [])
+		self.assertEqual(len(rows), 6)
+		self.assertEqual(rows[0], ("a@x", self.FRI))
+
+	def test_a_whole_week_vote_needs_no_rows(self):
+		rows = missing_vote_rows(self.PANEL, [self.FRI, self.SUN], [("a@x", None, "Reject")])
+		self.assertNotIn("a@x", {member for member, _ in rows})
+		self.assertEqual(len(rows), 4)
+
+	def test_existing_rows_are_kept(self):
+		votes = [("b@x", self.FRI, "Accept"), ("c@x", self.SUN, None)]
+		rows = missing_vote_rows(self.PANEL, [self.FRI, self.SUN], votes)
+		self.assertNotIn(("b@x", self.FRI), rows)
+		self.assertNotIn(("c@x", self.SUN), rows)
+		self.assertEqual(len(rows), 4)
+
+	def test_empty_rows_do_not_count_as_votes(self):
+		votes = [("a@x", None, "Accept"), ("a@x", self.FRI, None), ("b@x", None, "Accept")]
+		self.assertEqual(decide_days([self.FRI], votes, 2), {self.FRI: ACCEPTED})
+
+	def test_evidence_of_a_late_submission(self):
+		text = describe_missed_day(
+			frappe._dict(
+				remarks="Submitted after the deadline.",
+				deadline=datetime(2026, 11, 14, 23, 59, 59),
+				first_submission=datetime(2026, 11, 15, 11, 25, 8),
+				submitted_hours=7,
+				on_time_hours=0,
+			)
+		)
+		self.assertTrue(text.startswith("Submitted after the deadline."))
+		self.assertIn("first submitted", text)
+		self.assertIn("7.0 h submitted, 0.0 h on time", text)
+
+	def test_evidence_when_never_submitted(self):
+		text = describe_missed_day(
+			frappe._dict(deadline=datetime(2026, 11, 14, 23, 59, 59), submitted_hours=0, on_time_hours=0)
+		)
+		self.assertIn("never submitted", text)

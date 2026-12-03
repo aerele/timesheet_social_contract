@@ -25,8 +25,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Vote",
-   "options": "Accept\nReject",
-   "reqd": 1
+   "options": "\nAccept\nReject"
   },
   {
    "fieldname": "date",
@@ -52,7 +51,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-03 12:00:00.000000",
+ "modified": "2026-12-03 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timesheet Social Contract",
  "name": "Timesheet Appeal Vote",

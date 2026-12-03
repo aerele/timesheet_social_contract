@@ -10,19 +10,30 @@ from aerele_timesheet_social_contract.compliance import (
 	ACCEPTED,
 	AUDIT_DAY_DOCTYPE,
 	AUDIT_DOCTYPE,
+	PANEL_ROLE,
 	PARTLY_ACCEPTED,
 	REJECTED,
 	appeal_decision,
 	decide_days,
+	describe_missed_day,
 	get_settings,
+	missing_vote_rows,
 )
 
 
 class TimesheetContributionAppeal(Document):
+	def onload(self):
+		# Show the panel's empty vote rows as soon as a draft is opened; saving keeps them.
+		if self.docstatus == 0 and self.audit:
+			self.set_vote_rows()
+
 	def validate(self):
 		self.validate_audit()
 		if self.is_new() and not self.is_panel_amendment():
 			self.validate_appeal_window()
+		self.set_missed_days()
+		if self.docstatus == 0:
+			self.set_vote_rows()
 		self.validate_votes()
 		self.set_decision()
 
@@ -37,6 +48,17 @@ class TimesheetContributionAppeal(Document):
 			if pending:
 				message += " " + _("Still undecided: {0}.").format(", ".join(pending))
 			frappe.throw(message)
+
+		for row in self.votes:
+			if not row.vote and (row.remarks or row.is_substitute):
+				frappe.throw(
+					_("Row {0}: pick a vote for {1} or remove the row.").format(row.idx, row.panel_member)
+				)
+
+		# The rows pre-filled for panel members who did not vote are not part of the decision.
+		self.votes = [row for row in self.votes if row.vote]
+		for idx, row in enumerate(self.votes, start=1):
+			row.idx = idx
 
 	def on_submit(self):
 		if self.decision == ACCEPTED:
@@ -79,20 +101,58 @@ class TimesheetContributionAppeal(Document):
 			)
 		]
 
+	def get_votes(self) -> list[tuple]:
+		return [(row.panel_member, getdate(row.date) if row.date else None, row.vote) for row in self.votes]
+
 	def get_day_results(self) -> dict:
-		votes = [(row.panel_member, getdate(row.date) if row.date else None, row.vote) for row in self.votes]
-		return decide_days(self.get_appealed_dates(), votes, get_settings().votes_required)
+		return decide_days(self.get_appealed_dates(), self.get_votes(), get_settings().votes_required)
 
 	def set_decision(self):
 		results = self.get_day_results()
 		self.decision = appeal_decision(results)
-		self.day_decisions = "\n".join(
-			"{0} ({1}): {2}".format(
-				formatdate(day), _(day.strftime("%A")), _(result) if result else _("Undecided")
+		for row in self.missed_days:
+			row.decision = results.get(getdate(row.date)) or ""
+
+	def set_missed_days(self):
+		"""The audit's late days with the system's evidence. The employee's explanation and evidence
+		are kept for the same date; the system's columns are always taken from the audit."""
+		entered = {getdate(row.date): row for row in self.missed_days}
+		self.missed_days = []
+		for day in get_missed_day_rows(self.audit):
+			previous = entered.get(getdate(day["date"]))
+			if previous:
+				day.update(explanation=previous.explanation, evidence=previous.evidence)
+			self.append("missed_days", day)
+
+	def set_vote_rows(self):
+		"""An empty row for each panel member and appealed day, so a member only picks a vote."""
+		appealed = set(self.get_appealed_dates())
+		voted = {
+			(row.panel_member, getdate(row.date) if row.date else None) for row in self.votes if row.vote
+		}
+		whole_week = {member for member, day in voted if day is None}
+		employee_user = frappe.db.get_value("Employee", self.employee, "user_id")
+		members = [member for member in get_panel_members() if member != employee_user]
+		# Empty rows the system added are refreshed; a row someone wrote in (remarks, substitute) stays.
+		self.votes = [
+			row
+			for row in self.votes
+			if row.vote
+			or row.remarks
+			or row.is_substitute
+			or (
+				row.date
+				and getdate(row.date) in appealed
+				and row.panel_member in members
+				and row.panel_member not in whole_week
+				and (row.panel_member, getdate(row.date)) not in voted
 			)
-			for day, result in results.items()
-			if day
-		)
+		]
+
+		for member, day in missing_vote_rows(members, sorted(appealed), self.get_votes()):
+			self.append("votes", {"panel_member": member, "date": day})
+		for idx, row in enumerate(self.votes, start=1):
+			row.idx = idx
 
 	# --- Validation
 
@@ -164,13 +224,14 @@ class TimesheetContributionAppeal(Document):
 		for row in self.votes:
 			day = getdate(row.date) if row.date else None
 			key = (row.panel_member, day)
-			if key in seen:
+			if row.vote and key in seen:
 				frappe.throw(
 					_("Row {0}: {1} has already voted on {2}.").format(
 						row.idx, row.panel_member, formatdate(day) if day else _("every day")
 					)
 				)
-			seen.add(key)
+			if row.vote:
+				seen.add(key)
 
 			if day and day not in appealed:
 				frappe.throw(
@@ -179,7 +240,7 @@ class TimesheetContributionAppeal(Document):
 					)
 				)
 
-			if employee_user and row.panel_member == employee_user:
+			if row.vote and employee_user and row.panel_member == employee_user:
 				frappe.throw(
 					_(
 						"Row {0}: a panel member does not vote on their own timesheets. Name a substitute instead."
@@ -332,3 +393,85 @@ class TimesheetContributionAppeal(Document):
 		audit.flags.cancelled_by_appeal = True
 		audit.add_comment("Info", comment)
 		audit.cancel()
+
+
+def get_missed_day_rows(audit: str) -> list[dict]:
+	"""The audit's late working days that have not been waived, with the system's evidence."""
+	days = frappe.get_all(
+		AUDIT_DAY_DOCTYPE,
+		filters={
+			"parent": audit,
+			"parenttype": AUDIT_DOCTYPE,
+			"parentfield": "days",
+			"is_working_day": 1,
+			"compliant": 0,
+			"waived": 0,
+		},
+		fields=[
+			"date",
+			"weekday",
+			"day_type",
+			"deadline",
+			"first_submission",
+			"submitted_hours",
+			"on_time_hours",
+			"remarks",
+		],
+		order_by="date",
+	)
+	return [
+		{
+			"date": day.date,
+			"weekday": day.weekday,
+			"day_type": day.day_type,
+			"deadline": day.deadline,
+			"first_submission": day.first_submission,
+			"submitted_hours": day.submitted_hours,
+			"on_time_hours": day.on_time_hours,
+			"system_reason": describe_missed_day(day),
+		}
+		for day in days
+	]
+
+
+def panel_users():
+	"""Query for enabled users with the Timesheet Panel role."""
+	User = frappe.qb.DocType("User")
+	HasRole = frappe.qb.DocType("Has Role")
+	return (
+		frappe.qb.from_(User)
+		.join(HasRole)
+		.on(HasRole.parent == User.name)
+		.distinct()
+		.where((HasRole.role == PANEL_ROLE) & (HasRole.parenttype == "User") & (User.enabled == 1))
+		.where(User.name.notin(["Administrator", "Guest"]))
+		.orderby(User.name)
+	), User
+
+
+def get_panel_members() -> list[str]:
+	query, User = panel_users()
+	return query.select(User.name).run(pluck=True)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_missed_days(audit: str) -> list[dict]:
+	"""Missed days of an audit, shown on a new appeal as soon as the audit is chosen."""
+	if not frappe.has_permission(AUDIT_DOCTYPE, "read", audit):
+		frappe.throw(_("You can appeal only your own audits."), frappe.PermissionError)
+	return get_missed_day_rows(audit)
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.validate_and_sanitize_search_inputs
+def panel_member_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Users who can vote: the Timesheet Panel."""
+	frappe.only_for([PANEL_ROLE, "System Manager"])
+	query, User = panel_users()
+	return (
+		query.select(User.name, User.full_name)
+		.where(User.name.like(f"%{txt}%") | User.full_name.like(f"%{txt}%"))
+		.limit(cint(page_len))
+		.offset(cint(start))
+		.run()
+	)

@@ -92,9 +92,11 @@ def decide_days(appealed_dates: list, votes: list, required: int) -> dict:
 
 	`votes` holds (panel_member, date or None, vote). A vote without a date covers every appealed
 	day; a member's dated vote replaces their undated one for that day. A day is decided once
-	`required` votes agree. Without any appealed day, all votes count as one decision.
+	`required` votes agree. Without any appealed day, all votes count as one decision. Rows without
+	a vote yet (pre-filled for the panel) are ignored.
 	"""
 	required = cint(required) or 2
+	votes = [(member, day, vote) for member, day, vote in votes if vote]
 	undated = {member: vote for member, day, vote in votes if not day}
 	dated: dict = {}
 	for member, day, vote in votes:
@@ -127,6 +129,38 @@ def appeal_decision(day_results: dict) -> str:
 	if outcomes == {REJECTED}:
 		return REJECTED
 	return PARTLY_ACCEPTED
+
+
+def missing_vote_rows(members: list, appealed_dates: list, votes: list) -> list[tuple]:
+	"""(member, day) pairs that still need an empty vote row, so each panel member only picks a vote.
+
+	`votes` holds (panel_member, date or None, vote). A member who voted without a date has already
+	voted on every day, and a member who has a row for a day, voted or not, keeps it.
+	"""
+	whole_week = {member for member, day, vote in votes if not day and vote}
+	have = {(member, getdate(day)) for member, day, vote in votes if day}
+	return [
+		(member, getdate(day))
+		for day in appealed_dates
+		for member in members
+		if member not in whole_week and (member, getdate(day)) not in have
+	]
+
+
+def describe_missed_day(day) -> str:
+	"""The system's reason a day was charged, with the evidence: deadline, first submission and hours."""
+	submitted = (
+		_("first submitted {0}").format(frappe.utils.format_datetime(day.first_submission))
+		if day.first_submission
+		else _("never submitted")
+	)
+	evidence = _("Due {0}; {1}; {2} h submitted, {3} h on time.").format(
+		frappe.utils.format_datetime(day.deadline),
+		submitted,
+		flt(day.submitted_hours, 2),
+		flt(day.on_time_hours, 2),
+	)
+	return f"{day.remarks} {evidence}" if day.remarks else evidence
 
 
 def get_contribution_already_charged(employee: str, posting_date, exclude: str | None = None) -> float:
