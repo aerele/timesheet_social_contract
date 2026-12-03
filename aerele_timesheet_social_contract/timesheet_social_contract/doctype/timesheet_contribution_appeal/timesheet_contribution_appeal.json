@@ -15,9 +15,11 @@
   "section_reason",
   "reason",
   "evidence",
+  "missed_days",
   "section_panel",
   "votes",
   "decision",
+  "revised_audit",
   "decision_remarks",
   "amended_from"
  ],
@@ -80,13 +82,20 @@
   {
    "fieldname": "reason",
    "fieldtype": "Text Editor",
-   "label": "Reasons",
+   "label": "Overall Reason",
    "reqd": 1
   },
   {
    "fieldname": "evidence",
    "fieldtype": "Attach",
    "label": "Evidence"
+  },
+  {
+   "fieldname": "missed_days",
+   "fieldtype": "Table",
+   "label": "Missed Days",
+   "options": "Timesheet Appeal Day",
+   "description": "Filled from the audit: each late day with the system's evidence. Add your explanation and evidence for each day."
   },
   {
    "fieldname": "section_panel",
@@ -107,9 +116,19 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Decision",
-   "options": "\nAccepted\nRejected",
+   "options": "\nAccepted\nPartly Accepted\nRejected",
    "permlevel": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "revised_audit",
+   "fieldtype": "Link",
+   "options": "Timesheet Compliance Audit",
+   "label": "Audit After Waiver",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "revised_audit",
+   "permlevel": 1
   },
   {
    "fieldname": "decision_remarks",
@@ -130,7 +149,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-10 18:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timesheet Social Contract",
  "name": "Timesheet Contribution Appeal",

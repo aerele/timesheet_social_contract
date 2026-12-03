@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 aerele_timesheet_social_contract.patches.setup_social_contract
 aerele_timesheet_social_contract.patches.backfill_timesheet_submission_times
+aerele_timesheet_social_contract.patches.fill_appeal_missed_days

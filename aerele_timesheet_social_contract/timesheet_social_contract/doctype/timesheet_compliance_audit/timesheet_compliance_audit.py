@@ -9,6 +9,7 @@ from frappe.model.document import Document
 from frappe.utils import flt, getdate, now_datetime, nowdate
 
 from aerele_timesheet_social_contract.compliance import (
+	APPEAL_DOCTYPE,
 	AUDIT_DOCTYPE,
 	WeekContext,
 	apply_monthly_cap,
@@ -16,19 +17,48 @@ from aerele_timesheet_social_contract.compliance import (
 	get_deadline,
 	get_excluded_employees,
 	get_settings,
+	summarise_days,
 )
 
 
 class TimesheetComplianceAudit(Document):
+	"""An appeal re-issues an audit with flags set on the in-memory document it inserts and submits:
+
+	- keep_days: keep the copied day rows instead of auditing the week again from live data.
+	- keep_amounts: also keep the copied contribution exactly (restoring the original charge).
+	- max_contribution: never charge more than the audit it replaces.
+	- payroll_date: date of the new Additional Salary, so it lands in a payroll that is still open.
+	- reissued_by_appeal: the week was already audited, so exclusions and the effective date
+	  added since then do not block it.
+	"""
+
 	def validate(self):
 		self.validate_week()
 		self.validate_duplicate()
 		if self.docstatus == 0:
-			self.run_audit()
+			if self.flags.keep_days:
+				self.set_totals_from_days()
+			else:
+				self.run_audit()
 
 	def before_submit(self):
 		# The cap depends on other audits submitted since this one was calculated.
-		self.set_contribution()
+		if self.flags.keep_days:
+			self.set_totals_from_days()
+		else:
+			self.set_contribution()
+
+	def before_cancel(self):
+		if self.flags.cancelled_by_appeal:
+			return
+
+		appeal = frappe.db.get_value(APPEAL_DOCTYPE, {"revised_audit": self.name, "docstatus": 1}, "name")
+		if appeal:
+			frappe.throw(
+				_("This audit was created by appeal {0}. Cancel the appeal instead.").format(
+					frappe.get_desk_link(APPEAL_DOCTYPE, appeal)
+				)
+			)
 
 	def on_submit(self):
 		if flt(self.contribution) > 0:
@@ -48,7 +78,8 @@ class TimesheetComplianceAudit(Document):
 		self.week_end = week_start + timedelta(days=6)
 		settings = get_settings()
 
-		if getdate(self.week_end) < getdate(settings.effective_from):
+		reissued = self.flags.reissued_by_appeal
+		if not reissued and getdate(self.week_end) < getdate(settings.effective_from):
 			frappe.throw(_("This week ends before the social contract's effective date."))
 
 		last_deadline = get_deadline(getdate(self.week_end), None, settings)
@@ -59,7 +90,7 @@ class TimesheetComplianceAudit(Document):
 				).format(frappe.format_value(last_deadline, {"fieldtype": "Datetime"}))
 			)
 
-		if self.employee in get_excluded_employees(settings):
+		if not reissued and self.employee in get_excluded_employees(settings):
 			frappe.throw(_("Employee {0} is excluded from the social contract.").format(self.employee))
 
 	def validate_duplicate(self):
@@ -103,6 +134,29 @@ class TimesheetComplianceAudit(Document):
 
 		self.set_contribution()
 
+	def set_totals_from_days(self):
+		"""Totals from the day rows as they are, for an audit re-issued by an appeal."""
+		if self.flags.keep_amounts:
+			# The original charge comes back as it was, but other audits may have used the month's cap
+			# since it was cancelled, so the cap still limits it.
+			already = get_contribution_already_charged(self.employee, self.posting_date, exclude=self.name)
+			capped, note = apply_monthly_cap(flt(self.contribution), already, flt(get_settings().monthly_cap))
+			if capped < flt(self.contribution):
+				self.contribution, self.cap_note = capped, note
+			return
+
+		self.update(summarise_days(self.days, get_settings()))
+		self.set_contribution()
+
+		ceiling = self.flags.max_contribution
+		if ceiling is not None and flt(self.contribution) > flt(ceiling):
+			# The monthly cap may have more room now than when the replaced audit was charged; an
+			# appeal must never raise the charge.
+			self.contribution = flt(ceiling, 2)
+			self.cap_note = _("Kept at {0}, the contribution of the audit this one replaces.").format(
+				frappe.format_value(ceiling, {"fieldtype": "Currency"})
+			)
+
 	def set_contribution(self):
 		settings = get_settings()
 		already = get_contribution_already_charged(self.employee, self.posting_date, exclude=self.name)
@@ -111,7 +165,7 @@ class TimesheetComplianceAudit(Document):
 		)
 
 	def get_payroll_date(self):
-		payroll_date = getdate(self.posting_date)
+		payroll_date = getdate(self.flags.payroll_date or self.posting_date)
 		relieving_date = frappe.db.get_value("Employee", self.employee, "relieving_date")
 		if relieving_date and payroll_date > getdate(relieving_date):
 			payroll_date = getdate(relieving_date)
