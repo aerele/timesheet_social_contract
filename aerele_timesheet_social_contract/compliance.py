@@ -165,7 +165,8 @@ def describe_missed_day(day) -> str:
 
 def get_charged_by_month(employee: str, dates: list, exclude: str | None = None) -> dict:
 	"""Contribution already charged to the employee in each calendar month of `dates`, counted by
-	the date of each charged day (submitted audits only, `exclude` left out). Keys are (year, month)."""
+	the date of each charged day (submitted audits only, `exclude` left out). Keys are (year, month).
+	Audits posted before contributions were held per day count by their posting month."""
 	dates = [getdate(day) for day in dates]
 	if not dates:
 		return {}
@@ -190,8 +191,29 @@ def get_charged_by_month(employee: str, dates: list, exclude: str | None = None)
 	if exclude:
 		query = query.where(Audit.name != exclude)
 
+	# Audits posted before contributions were held per day count in their posting month, as they did.
+	with_days = (
+		frappe.qb.from_(Day)
+		.select(Day.parent)
+		.where((Day.parenttype == AUDIT_DOCTYPE) & (Day.contribution > 0))
+	)
+	week_totals = (
+		frappe.qb.from_(Audit)
+		.select(Audit.posting_date, Audit.contribution)
+		.where(
+			(Audit.employee == employee)
+			& (Audit.docstatus == 1)
+			& (Audit.contribution > 0)
+			& (Audit.posting_date >= min(dates).replace(day=1))
+			& (Audit.posting_date <= get_last_day(max(dates)))
+			& Audit.name.notin(with_days)
+		)
+	)
+	if exclude:
+		week_totals = week_totals.where(Audit.name != exclude)
+
 	charged: dict = {}
-	for day, amount in query.run():
+	for day, amount in [*query.run(), *week_totals.run()]:
 		key = (day.year, day.month)
 		charged[key] = flt(charged.get(key, 0) + flt(amount), 2)
 	return charged

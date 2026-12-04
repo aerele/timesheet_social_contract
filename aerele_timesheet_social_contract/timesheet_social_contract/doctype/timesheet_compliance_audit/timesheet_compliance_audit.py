@@ -152,6 +152,14 @@ class TimesheetComplianceAudit(Document):
 			# The copied amounts are what is restored; validate and submit both cap them afresh.
 			if self.flags.restored_amounts is None:
 				self.flags.restored_amounts = {getdate(d.date): flt(d.contribution) for d in charged}
+				if not any(self.flags.restored_amounts.values()):
+					# Audits posted before contributions were held per day: share the week's total.
+					self.flags.restored_amounts = allocate(
+						split_contribution(
+							[d.date for d in charged], self.calculated_contribution or self.contribution
+						),
+						self.contribution,
+					)
 			amounts = dict(self.flags.restored_amounts)
 		else:
 			amounts = split_contribution([d.date for d in charged], self.calculated_contribution)

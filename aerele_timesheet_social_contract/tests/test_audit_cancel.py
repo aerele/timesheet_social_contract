@@ -83,6 +83,13 @@ class TestReissuedAudit(UnitTestCase):
 		self.assertEqual(audit.contribution, 1500)
 		self.assertFalse(audit.cap_note)
 
+	def test_restore_of_an_audit_posted_before_day_amounts(self):
+		# Older audits hold only the week's total; it is shared over the charged days.
+		audit = self.make_audit(waived=(), keep_days=True, keep_amounts=True)
+		audit.calculated_contribution = audit.contribution = 1500
+		self.assertEqual(self.totals(audit), [750, 750])
+		self.assertEqual(audit.contribution, 1500)
+
 	def test_restore_stays_within_the_monthly_cap(self):
 		# Other audits charged 19,000 in November after the original was cancelled.
 		audit, days = self.restore({(2026, 11): 19000})
