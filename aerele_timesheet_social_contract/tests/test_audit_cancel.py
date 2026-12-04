@@ -94,11 +94,16 @@ class TestReissuedAudit(UnitTestCase):
 class TestPayrollDate(UnitTestCase):
 	"""Each charged day is deducted in the payroll of its own date, or the next one still open."""
 
-	def payroll_date(self, processed_until=None, relieving_date=None):
+	def payroll_date(self, processed_until=None, relieving_date=None, first_structure="2025-01-01"):
 		audit = frappe.new_doc(AUDIT_DOCTYPE)
 		audit.employee = "EMP-1"
+		found = {"Salary Slip": processed_until, "Salary Structure Assignment": first_structure}
+
+		def get_all(doctype, *args, **kwargs):
+			return [found[doctype]] if found.get(doctype) else []
+
 		with (
-			patch("frappe.get_all", return_value=[processed_until] if processed_until else []),
+			patch("frappe.get_all", side_effect=get_all),
 			patch("frappe.db.get_value", return_value=relieving_date),
 		):
 			return str(audit.get_payroll_date("2026-11-25"))
@@ -108,6 +113,10 @@ class TestPayrollDate(UnitTestCase):
 
 	def test_after_the_last_processed_payroll(self):
 		self.assertEqual(self.payroll_date(processed_until="2026-11-30"), "2026-12-01")
+
+	def test_not_before_the_first_salary_structure(self):
+		# HRMS refuses an Additional Salary dated before the employee's first salary structure.
+		self.assertEqual(self.payroll_date(first_structure="2026-12-01"), "2026-12-01")
 
 	def test_not_after_relieving(self):
 		self.assertEqual(

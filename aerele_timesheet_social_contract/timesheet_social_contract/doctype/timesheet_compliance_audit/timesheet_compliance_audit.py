@@ -174,8 +174,19 @@ class TimesheetComplianceAudit(Document):
 
 	def get_payroll_date(self, work_date):
 		"""The work date the contribution is for, or the first day after the last processed payroll
-		when that date's payroll has already been run, so the deduction is never missed."""
+		when that date's payroll has already been run, so the deduction is never missed. Never before
+		the employee's first salary structure, which HRMS needs for an Additional Salary."""
 		payroll_date = getdate(work_date)
+		first_structure = frappe.get_all(
+			"Salary Structure Assignment",
+			filters={"employee": self.employee, "docstatus": 1},
+			pluck="from_date",
+			order_by="from_date asc",
+			limit=1,
+		)
+		if first_structure and payroll_date < getdate(first_structure[0]):
+			payroll_date = getdate(first_structure[0])
+
 		processed_until = frappe.get_all(
 			"Salary Slip",
 			filters={"employee": self.employee, "docstatus": 1, "end_date": [">=", payroll_date]},
@@ -242,7 +253,9 @@ def reverse_additional_salary(audit, name: str) -> tuple[bool, str | None]:
 			audit,
 			component=settings.refund_component,
 			amount=additional_salary.amount,
-			payroll_date=max(getdate(nowdate()), getdate(additional_salary.payroll_date)),
+			payroll_date=audit.get_payroll_date(
+				max(getdate(nowdate()), getdate(additional_salary.payroll_date))
+			),
 			submit=settings.submit_additional_salary,
 			refund=True,
 		)
@@ -279,13 +292,19 @@ def make_additional_salary(
 	so the Additional Salary itself is created without the user's payroll permissions.
 
 	A refund is made while the audit is being cancelled, so its reference to the audit would fail
-	Frappe's cancelled-link check; its other links come from the audit and the settings."""
+	Frappe's cancelled-link check; its other links come from the audit and the settings. Link checks
+	also fill fetched fields, so they are set here: HRMS pays an Additional Salary only when its
+	type matches the component's."""
+	employee = frappe.db.get_value("Employee", audit.employee, ["employee_name", "department"], as_dict=True)
 	doc = frappe.new_doc("Additional Salary")
 	doc.update(
 		{
 			"employee": audit.employee,
 			"company": audit.company,
 			"salary_component": component,
+			"type": frappe.get_cached_value("Salary Component", component, "type"),
+			"employee_name": employee.employee_name,
+			"department": employee.department,
 			"amount": flt(amount, 2),
 			"payroll_date": payroll_date,
 			"currency": get_employee_currency(audit.employee, audit.company),
