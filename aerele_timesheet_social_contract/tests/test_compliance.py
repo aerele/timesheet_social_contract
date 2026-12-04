@@ -17,12 +17,14 @@ from aerele_timesheet_social_contract.compliance import (
 	WeekContext,
 	appeal_decision,
 	apply_monthly_cap,
+	apply_monthly_cap_by_day,
 	calculate_contribution,
 	decide_days,
 	describe_missed_day,
 	get_deadline,
 	get_latest_auditable_week_end,
 	missing_vote_rows,
+	split_contribution,
 	summarise_days,
 )
 from aerele_timesheet_social_contract.timesheet import stamp_rows
@@ -432,3 +434,41 @@ class TestAppealForm(UnitTestCase):
 			frappe._dict(deadline=datetime(2026, 11, 14, 23, 59, 59), submitted_hours=0, on_time_hours=0)
 		)
 		self.assertIn("never submitted", text)
+
+
+class TestContributionPerDay(UnitTestCase):
+	"""Each charged day carries its own share of the week, capped by the month the day falls in."""
+
+	NOV = tuple(date(2026, 11, d) for d in (23, 24, 25, 26, 27))
+
+	def test_part_week_is_the_per_day_amount(self):
+		self.assertEqual(split_contribution(self.NOV[:2], 1500), {self.NOV[0]: 750, self.NOV[1]: 750})
+
+	def test_full_week_is_shared_equally(self):
+		self.assertEqual(set(split_contribution(self.NOV, 5000).values()), {1000})
+
+	def test_rounding_remainder_on_the_last_day(self):
+		amounts = split_contribution(self.NOV[:3], 5000)
+		self.assertEqual(list(amounts.values()), [1666.67, 1666.67, 1666.66])
+		self.assertEqual(round(sum(amounts.values()), 2), 5000)
+
+	def test_no_charged_days(self):
+		self.assertEqual(split_contribution([], 0), {})
+
+	def test_cap_follows_the_month_of_each_day(self):
+		# Week of 30 Nov: Monday in November, Tuesday in December. November has room for 500 only.
+		mon, tue = date(2026, 11, 30), date(2026, 12, 1)
+		amounts, note = apply_monthly_cap_by_day({mon: 750, tue: 750}, {(2026, 11): 19500}, 20000)
+		self.assertEqual(amounts, {mon: 500, tue: 750})
+		self.assertIn("Reduced from", note)
+
+	def test_cap_takes_the_last_days_first(self):
+		amounts, _note = apply_monthly_cap_by_day(
+			dict.fromkeys(self.NOV[:3], 750), {(2026, 11): 19000}, 20000
+		)
+		self.assertEqual(list(amounts.values()), [750, 250, 0])
+
+	def test_no_cap(self):
+		amounts, note = apply_monthly_cap_by_day({self.NOV[0]: 750}, {(2026, 11): 50000}, 0)
+		self.assertEqual(amounts, {self.NOV[0]: 750})
+		self.assertIsNone(note)

@@ -30,9 +30,13 @@ frappe.ui.form.on("Timesheet Compliance Audit", {
 			});
 		}
 
-		if (frm.doc.docstatus === 1 && frm.doc.refund_additional_salary) {
+		const refunds = [
+			frm.doc.refund_additional_salary,
+			...(frm.doc.days || []).map((d) => d.refund_additional_salary),
+		].filter(Boolean);
+		if (frm.doc.docstatus === 1 && refunds.length) {
 			frm.dashboard.set_headline(
-				__("Contribution refunded through {0}.", [frm.doc.refund_additional_salary.bold()])
+				__("Contribution refunded through {0}.", [refunds.map((r) => r.bold()).join(", ")])
 			);
 		}
 	},

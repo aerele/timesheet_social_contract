@@ -24,73 +24,111 @@ class TestAuditCancel(UnitTestCase):
 		self.assertIn("Additional Salary", ignored)
 
 
-class TestReissuedAudit(UnitTestCase):
-	"""An audit re-issued by an appeal keeps its days and never charges more than the one it replaces."""
+MODULE = "aerele_timesheet_social_contract.timesheet_social_contract.doctype.timesheet_compliance_audit.timesheet_compliance_audit"
 
-	def make_audit(self, **flags):
+
+class TestReissuedAudit(UnitTestCase):
+	"""An audit re-issued by an appeal keeps its days and never charges more than the one it replaces.
+
+	Amounts are held per charged day (dated per day since 4 Dec 2026); the totals asserted are the
+	same as before, and each test also checks how they are shared over the days.
+	"""
+
+	def make_audit(self, waived=("2026-11-15",), **flags):
 		audit = frappe.new_doc(AUDIT_DOCTYPE)
 		audit.employee = "EMP-1"
 		audit.posting_date = "2026-11-21"
-		for on, waived in (("2026-11-13", 0), ("2026-11-15", 1)):
-			audit.append("days", {"date": on, "is_working_day": 1, "compliant": 0, "waived": waived})
+		for on in ("2026-11-13", "2026-11-15"):
+			audit.append(
+				"days", {"date": on, "is_working_day": 1, "compliant": 0, "waived": int(on in waived)}
+			)
 		audit.flags.update(flags)
 		return audit
 
 	def settings(self):
 		return frappe._dict(base_amount=5000, per_day_factor=0.15, full_week_factor=1, monthly_cap=20000)
 
-	def test_totals_come_from_the_days(self):
-		audit = self.make_audit(keep_days=True)
-		module = "aerele_timesheet_social_contract.timesheet_social_contract.doctype.timesheet_compliance_audit.timesheet_compliance_audit"
+	def totals(self, audit, charged_by_month=None):
 		with (
-			patch(f"{module}.get_settings", return_value=self.settings()),
-			patch(f"{module}.get_contribution_already_charged", return_value=0),
+			patch(f"{MODULE}.get_settings", return_value=self.settings()),
+			patch(f"{MODULE}.get_charged_by_month", return_value=charged_by_month or {}),
 		):
 			audit.set_totals_from_days()
+			audit.before_submit()
+		return [d.contribution for d in audit.days]
+
+	def test_totals_come_from_the_days(self):
+		audit = self.make_audit(keep_days=True)
+		self.assertEqual(self.totals(audit), [750, 0])
 		self.assertEqual(audit.non_compliant_days, 1)
 		self.assertEqual(audit.contribution, 750)
 
 	def test_never_charges_more_than_the_replaced_audit(self):
 		# The replaced audit was cut to 500 by the monthly cap; the cap has more room now.
 		audit = self.make_audit(keep_days=True, max_contribution=500)
-		module = "aerele_timesheet_social_contract.timesheet_social_contract.doctype.timesheet_compliance_audit.timesheet_compliance_audit"
-		with (
-			patch(f"{module}.get_settings", return_value=self.settings()),
-			patch(f"{module}.get_contribution_already_charged", return_value=0),
-		):
-			audit.set_totals_from_days()
+		self.assertEqual(self.totals(audit), [500, 0])
 		self.assertEqual(audit.contribution, 500)
 		self.assertTrue(audit.cap_note)
 
-	def restore(self, already_charged):
-		audit = self.make_audit(keep_days=True, keep_amounts=True)
+	def restore(self, charged_by_month=None):
+		audit = self.make_audit(waived=(), keep_days=True, keep_amounts=True)
 		audit.calculated_contribution = audit.contribution = 1500
-		module = "aerele_timesheet_social_contract.timesheet_social_contract.doctype.timesheet_compliance_audit.timesheet_compliance_audit"
-		with (
-			patch(f"{module}.get_settings", return_value=self.settings()),
-			patch(f"{module}.get_contribution_already_charged", return_value=already_charged),
-		):
-			audit.set_totals_from_days()
-			audit.before_submit()
-		return audit
+		for day in audit.days:
+			day.contribution = 750
+		return audit, self.totals(audit, charged_by_month)
 
 	def test_restore_keeps_the_copied_amounts(self):
-		audit = self.restore(already_charged=0)
+		audit, days = self.restore()
+		self.assertEqual(days, [750, 750])
 		self.assertEqual(audit.contribution, 1500)
 		self.assertFalse(audit.cap_note)
 
+	def test_restore_of_an_audit_posted_before_day_amounts(self):
+		# Older audits hold only the week's total; it is shared over the charged days.
+		audit = self.make_audit(waived=(), keep_days=True, keep_amounts=True)
+		audit.calculated_contribution = audit.contribution = 1500
+		self.assertEqual(self.totals(audit), [750, 750])
+		self.assertEqual(audit.contribution, 1500)
+
 	def test_restore_stays_within_the_monthly_cap(self):
-		# Other audits charged 19,000 this month after the original was cancelled.
-		audit = self.restore(already_charged=19000)
+		# Other audits charged 19,000 in November after the original was cancelled.
+		audit, days = self.restore({(2026, 11): 19000})
+		self.assertEqual(days, [750, 250])
 		self.assertEqual(audit.contribution, 1000)
 		self.assertTrue(audit.cap_note)
 
-	def test_payroll_date_flag_and_relieving_date(self):
-		audit = self.make_audit(payroll_date="2026-12-03")
-		with patch("frappe.db.get_value", return_value=None):
-			self.assertEqual(str(audit.get_payroll_date()), "2026-12-03")
-		with patch("frappe.db.get_value", return_value="2026-11-30"):
-			self.assertEqual(str(audit.get_payroll_date()), "2026-11-30")
+
+class TestPayrollDate(UnitTestCase):
+	"""Each charged day is deducted in the payroll of its own date, or the next one still open."""
+
+	def payroll_date(self, processed_until=None, relieving_date=None, first_structure="2025-01-01"):
+		audit = frappe.new_doc(AUDIT_DOCTYPE)
+		audit.employee = "EMP-1"
+		found = {"Salary Slip": processed_until, "Salary Structure Assignment": first_structure}
+
+		def get_all(doctype, *args, **kwargs):
+			return [found[doctype]] if found.get(doctype) else []
+
+		with (
+			patch("frappe.get_all", side_effect=get_all),
+			patch("frappe.db.get_value", return_value=relieving_date),
+		):
+			return str(audit.get_payroll_date("2026-11-25"))
+
+	def test_the_timesheet_date(self):
+		self.assertEqual(self.payroll_date(), "2026-11-25")
+
+	def test_after_the_last_processed_payroll(self):
+		self.assertEqual(self.payroll_date(processed_until="2026-11-30"), "2026-12-01")
+
+	def test_not_before_the_first_salary_structure(self):
+		# HRMS refuses an Additional Salary dated before the employee's first salary structure.
+		self.assertEqual(self.payroll_date(first_structure="2026-12-01"), "2026-12-01")
+
+	def test_not_after_relieving(self):
+		self.assertEqual(
+			self.payroll_date(processed_until="2026-11-30", relieving_date="2026-11-28"), "2026-11-28"
+		)
 
 
 class TestCancelledByPanel(UnitTestCase):

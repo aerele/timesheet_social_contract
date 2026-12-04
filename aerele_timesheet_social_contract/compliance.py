@@ -163,28 +163,102 @@ def describe_missed_day(day) -> str:
 	return f"{day.remarks} {evidence}" if day.remarks else evidence
 
 
-def get_contribution_already_charged(employee: str, posting_date, exclude: str | None = None) -> float:
-	"""Total contribution of submitted audits for the employee in the calendar month of `posting_date`."""
-	posting_date = getdate(posting_date)
-	month_start = posting_date.replace(day=1)
-	month_end = get_last_day(posting_date)
+def get_charged_by_month(employee: str, dates: list, exclude: str | None = None) -> dict:
+	"""Contribution already charged to the employee in each calendar month of `dates`, counted by
+	the date of each charged day (submitted audits only, `exclude` left out). Keys are (year, month).
+	Audits posted before contributions were held per day count by their posting month."""
+	dates = [getdate(day) for day in dates]
+	if not dates:
+		return {}
 
 	Audit = frappe.qb.DocType(AUDIT_DOCTYPE)
+	Day = frappe.qb.DocType(AUDIT_DAY_DOCTYPE)
 	query = (
-		frappe.qb.from_(Audit)
-		.select(frappe.query_builder.functions.Sum(Audit.contribution))
+		frappe.qb.from_(Day)
+		.join(Audit)
+		.on(Day.parent == Audit.name)
+		.select(Day.date, Day.contribution)
 		.where(
 			(Audit.employee == employee)
 			& (Audit.docstatus == 1)
-			& (Audit.posting_date >= month_start)
-			& (Audit.posting_date <= month_end)
+			& (Day.parenttype == AUDIT_DOCTYPE)
+			& (Day.parentfield == "days")
+			& (Day.contribution > 0)
+			& (Day.date >= min(dates).replace(day=1))
+			& (Day.date <= get_last_day(max(dates)))
 		)
 	)
 	if exclude:
 		query = query.where(Audit.name != exclude)
 
-	result = query.run()
-	return flt(result[0][0]) if result else 0.0
+	# Audits posted before contributions were held per day count in their posting month, as they did.
+	with_days = (
+		frappe.qb.from_(Day)
+		.select(Day.parent)
+		.where((Day.parenttype == AUDIT_DOCTYPE) & (Day.contribution > 0))
+	)
+	week_totals = (
+		frappe.qb.from_(Audit)
+		.select(Audit.posting_date, Audit.contribution)
+		.where(
+			(Audit.employee == employee)
+			& (Audit.docstatus == 1)
+			& (Audit.contribution > 0)
+			& (Audit.posting_date >= min(dates).replace(day=1))
+			& (Audit.posting_date <= get_last_day(max(dates)))
+			& Audit.name.notin(with_days)
+		)
+	)
+	if exclude:
+		week_totals = week_totals.where(Audit.name != exclude)
+
+	charged: dict = {}
+	for day, amount in [*query.run(), *week_totals.run()]:
+		key = (day.year, day.month)
+		charged[key] = flt(charged.get(key, 0) + flt(amount), 2)
+	return charged
+
+
+def split_contribution(dates: list, calculated: float) -> dict:
+	"""The week's contribution shared over its charged days: equal parts, the rounding remainder on
+	the last day. A part week gives each day base x per-day factor; a full week gives each day its
+	share of base x full-week factor."""
+	dates = sorted(getdate(day) for day in dates)
+	if not dates:
+		return {}
+
+	share = flt(flt(calculated) / len(dates), 2)
+	amounts = {day: share for day in dates}
+	amounts[dates[-1]] = flt(flt(calculated) - share * (len(dates) - 1), 2)
+	return amounts
+
+
+def allocate(amounts: dict, total: float) -> dict:
+	"""Keep at most `total` of `amounts`, filling the days in date order (the last days lose first)."""
+	left = max(0.0, flt(total))
+	kept = {}
+	for day in sorted(amounts):
+		kept[day] = flt(min(flt(amounts[day]), left), 2)
+		left = flt(left - kept[day], 2)
+	return kept
+
+
+def apply_monthly_cap_by_day(
+	amounts: dict, already_by_month: dict, monthly_cap: float
+) -> tuple[dict, str | None]:
+	"""Each day's amount after the cap of the calendar month the day falls in, with a note for every
+	month the cap reduced."""
+	months: dict = {}
+	for day in sorted(amounts):
+		months.setdefault((day.year, day.month), {})[day] = amounts[day]
+
+	capped, notes = {}, []
+	for month, days in months.items():
+		total, note = apply_monthly_cap(sum(days.values()), already_by_month.get(month, 0), monthly_cap)
+		capped.update(allocate(days, total))
+		if note:
+			notes.append(note)
+	return capped, " ".join(notes) or None
 
 
 def apply_monthly_cap(amount: float, already_charged: float, monthly_cap: float) -> tuple[float, str | None]:
@@ -196,7 +270,7 @@ def apply_monthly_cap(amount: float, already_charged: float, monthly_cap: float)
 	if flt(amount) <= allowed:
 		return flt(amount, 2), None
 
-	note = _("Reduced from {0} to {1}: monthly cap of {2}, {3} already charged this month.").format(
+	note = _("Reduced from {0} to {1}: monthly cap of {2}, {3} already charged that month.").format(
 		frappe.format_value(amount, {"fieldtype": "Currency"}),
 		frappe.format_value(allowed, {"fieldtype": "Currency"}),
 		frappe.format_value(monthly_cap, {"fieldtype": "Currency"}),

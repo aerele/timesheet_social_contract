@@ -335,29 +335,14 @@ class TimesheetContributionAppeal(Document):
 	):
 		"""Cancel `source` if still submitted and submit its amendment, a copy of `template`'s days.
 
-		The new Additional Salary is dated where the old one was reversed (the refund's date if the
-		old one was already deducted, otherwise the old one's own date), but never before today.
+		Like any audit, the new one dates each charged day's Additional Salary on that day, or in the
+		next open payroll when that day's payroll has already been run.
 		"""
 		old = frappe.get_doc(AUDIT_DOCTYPE, source)
-		old_payroll_date = (
-			frappe.db.get_value("Additional Salary", old.additional_salary, "payroll_date")
-			if old.additional_salary
-			else None
-		)
 		if old.docstatus == 1:
 			self._cancel_audit(source, cancel_comment)
 
-		refund = frappe.db.get_value(AUDIT_DOCTYPE, source, "refund_additional_salary")
 		copied = frappe.get_doc(AUDIT_DOCTYPE, template)
-		payroll_date = (
-			(refund and frappe.db.get_value("Additional Salary", refund, "payroll_date"))
-			or old_payroll_date
-			or copied.posting_date
-		)
-		# Those dates were set when the decision was made; a payroll processed since then would never
-		# pick the new deduction up, so it is dated today at the earliest, as refunds are.
-		payroll_date = max(getdate(nowdate()), getdate(payroll_date))
-
 		audit = frappe.copy_doc(copied, ignore_no_copy=False)
 		audit.docstatus = 0
 		audit.amended_from = source
@@ -369,7 +354,6 @@ class TimesheetContributionAppeal(Document):
 		audit.flags.keep_days = True
 		audit.flags.keep_amounts = keep_amounts
 		audit.flags.max_contribution = None if keep_amounts else old.contribution
-		audit.flags.payroll_date = payroll_date
 		audit.flags.reissued_by_appeal = True
 		# Only the Timesheet Panel and System Managers can submit or cancel an appeal, so the audit
 		# is re-issued without the user's audit permissions.

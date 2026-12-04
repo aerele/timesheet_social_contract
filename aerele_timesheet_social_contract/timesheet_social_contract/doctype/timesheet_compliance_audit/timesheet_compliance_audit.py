@@ -6,17 +6,19 @@ from datetime import timedelta
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, getdate, now_datetime, nowdate
+from frappe.utils import add_days, flt, getdate, now_datetime, nowdate
 
 from aerele_timesheet_social_contract.compliance import (
 	APPEAL_DOCTYPE,
 	AUDIT_DOCTYPE,
 	WeekContext,
-	apply_monthly_cap,
-	get_contribution_already_charged,
+	allocate,
+	apply_monthly_cap_by_day,
+	get_charged_by_month,
 	get_deadline,
 	get_excluded_employees,
 	get_settings,
+	split_contribution,
 	summarise_days,
 )
 
@@ -27,7 +29,6 @@ class TimesheetComplianceAudit(Document):
 	- keep_days: keep the copied day rows instead of auditing the week again from live data.
 	- keep_amounts: also keep the copied contribution exactly (restoring the original charge).
 	- max_contribution: never charge more than the audit it replaces.
-	- payroll_date: date of the new Additional Salary, so it lands in a payroll that is still open.
 	- reissued_by_appeal: the week was already audited, so exclusions and the effective date
 	  added since then do not block it.
 	"""
@@ -135,82 +136,143 @@ class TimesheetComplianceAudit(Document):
 		self.set_contribution()
 
 	def set_totals_from_days(self):
-		"""Totals from the day rows as they are, for an audit re-issued by an appeal."""
-		if self.flags.keep_amounts:
-			# The original charge comes back as it was, but other audits may have used the month's cap
-			# since it was cancelled, so the cap still limits it.
-			already = get_contribution_already_charged(self.employee, self.posting_date, exclude=self.name)
-			capped, note = apply_monthly_cap(flt(self.contribution), already, flt(get_settings().monthly_cap))
-			if capped < flt(self.contribution):
-				self.contribution, self.cap_note = capped, note
-			return
-
-		self.update(summarise_days(self.days, get_settings()))
+		"""Totals from the day rows as they are, for an audit re-issued by an appeal. With keep_amounts
+		the copied day amounts are restored as they were, still within the monthly cap."""
+		if not self.flags.keep_amounts:
+			self.update(summarise_days(self.days, get_settings()))
 		self.set_contribution()
 
+	def charged_days(self) -> list:
+		return [d for d in self.days if d.is_working_day and not d.compliant and not d.waived]
+
+	def set_contribution(self):
+		"""Share the week's contribution over its charged days and cap each day by its own month."""
+		charged = self.charged_days()
+		if self.flags.keep_amounts:
+			# The copied amounts are what is restored; validate and submit both cap them afresh.
+			if self.flags.restored_amounts is None:
+				self.flags.restored_amounts = {getdate(d.date): flt(d.contribution) for d in charged}
+				if not any(self.flags.restored_amounts.values()):
+					# Audits posted before contributions were held per day: share the week's total.
+					self.flags.restored_amounts = allocate(
+						split_contribution(
+							[d.date for d in charged], self.calculated_contribution or self.contribution
+						),
+						self.contribution,
+					)
+			amounts = dict(self.flags.restored_amounts)
+		else:
+			amounts = split_contribution([d.date for d in charged], self.calculated_contribution)
+
+		already = get_charged_by_month(self.employee, list(amounts), exclude=self.name)
+		amounts, self.cap_note = apply_monthly_cap_by_day(amounts, already, flt(get_settings().monthly_cap))
+
 		ceiling = self.flags.max_contribution
-		if ceiling is not None and flt(self.contribution) > flt(ceiling):
+		if ceiling is not None and sum(amounts.values()) > flt(ceiling):
 			# The monthly cap may have more room now than when the replaced audit was charged; an
 			# appeal must never raise the charge.
-			self.contribution = flt(ceiling, 2)
+			amounts = allocate(amounts, ceiling)
 			self.cap_note = _("Kept at {0}, the contribution of the audit this one replaces.").format(
 				frappe.format_value(ceiling, {"fieldtype": "Currency"})
 			)
 
-	def set_contribution(self):
-		settings = get_settings()
-		already = get_contribution_already_charged(self.employee, self.posting_date, exclude=self.name)
-		self.contribution, self.cap_note = apply_monthly_cap(
-			flt(self.calculated_contribution), already, flt(settings.monthly_cap)
-		)
+		for day in self.days:
+			day.contribution = amounts.get(getdate(day.date), 0)
+		self.contribution = flt(sum(amounts.values()), 2)
 
-	def get_payroll_date(self):
-		payroll_date = getdate(self.flags.payroll_date or self.posting_date)
+	def get_payroll_date(self, work_date):
+		"""The work date the contribution is for, or the first day after the last processed payroll
+		when that date's payroll has already been run, so the deduction is never missed. Never before
+		the employee's first salary structure, which HRMS needs for an Additional Salary."""
+		payroll_date = getdate(work_date)
+		first_structure = frappe.get_all(
+			"Salary Structure Assignment",
+			filters={"employee": self.employee, "docstatus": 1},
+			pluck="from_date",
+			order_by="from_date asc",
+			limit=1,
+		)
+		if first_structure and payroll_date < getdate(first_structure[0]):
+			payroll_date = getdate(first_structure[0])
+
+		processed_until = frappe.get_all(
+			"Salary Slip",
+			filters={"employee": self.employee, "docstatus": 1, "end_date": [">=", payroll_date]},
+			pluck="end_date",
+			order_by="end_date desc",
+			limit=1,
+		)
+		if processed_until:
+			payroll_date = getdate(add_days(processed_until[0], 1))
+
 		relieving_date = frappe.db.get_value("Employee", self.employee, "relieving_date")
 		if relieving_date and payroll_date > getdate(relieving_date):
 			payroll_date = getdate(relieving_date)
 		return payroll_date
 
 	def make_contribution_salary(self):
+		"""One Additional Salary per charged day, dated on that day."""
 		settings = get_settings()
-		additional_salary = make_additional_salary(
-			self,
-			component=settings.deduction_component,
-			amount=self.contribution,
-			payroll_date=self.get_payroll_date(),
-			submit=settings.submit_additional_salary,
-		)
-		self.db_set("additional_salary", additional_salary.name)
-
-	def reverse_contribution_salary(self):
-		if not self.additional_salary:
-			return
-
-		additional_salary = frappe.get_doc("Additional Salary", self.additional_salary)
-		if additional_salary.docstatus == 0:
-			additional_salary.flags.ignore_permissions = True
-			additional_salary.delete()
-			self.db_set("additional_salary", None)
-			return
-
-		if additional_salary.docstatus == 2:
-			return
-
-		if is_paid_in_salary_slip(additional_salary.name):
-			# Already deducted: refund it in the next payroll.
-			settings = get_settings()
-			refund = make_additional_salary(
+		for day in self.days:
+			if flt(day.contribution) <= 0:
+				continue
+			additional_salary = make_additional_salary(
 				self,
-				component=settings.refund_component,
-				amount=additional_salary.amount,
-				payroll_date=max(getdate(nowdate()), getdate(additional_salary.payroll_date)),
+				component=settings.deduction_component,
+				amount=day.contribution,
+				payroll_date=self.get_payroll_date(day.date),
 				submit=settings.submit_additional_salary,
 			)
-			self.db_set("refund_additional_salary", refund.name)
-		else:
-			additional_salary.flags.ignore_permissions = True
-			additional_salary.flags.ignore_links = True
-			additional_salary.cancel()
+			day.db_set("additional_salary", additional_salary.name)
+
+	def reverse_contribution_salary(self):
+		for day in self.days:
+			if day.additional_salary:
+				removed, refund = reverse_additional_salary(self, day.additional_salary)
+				if removed:
+					day.db_set("additional_salary", None)
+				if refund:
+					day.db_set("refund_additional_salary", refund)
+
+		# Audits posted before contributions were dated per day hold one Additional Salary for the week.
+		if self.additional_salary:
+			removed, refund = reverse_additional_salary(self, self.additional_salary)
+			if removed:
+				self.db_set("additional_salary", None)
+			if refund:
+				self.db_set("refund_additional_salary", refund)
+
+
+def reverse_additional_salary(audit, name: str) -> tuple[bool, str | None]:
+	"""Undo one contribution: delete it while a draft, cancel it while unpaid, refund it in the next
+	payroll once a salary slip has deducted it. Returns (deleted, refund name)."""
+	additional_salary = frappe.get_doc("Additional Salary", name)
+	if additional_salary.docstatus == 0:
+		additional_salary.flags.ignore_permissions = True
+		additional_salary.delete()
+		return True, None
+
+	if additional_salary.docstatus == 2:
+		return False, None
+
+	if is_paid_in_salary_slip(additional_salary.name):
+		settings = get_settings()
+		refund = make_additional_salary(
+			audit,
+			component=settings.refund_component,
+			amount=additional_salary.amount,
+			payroll_date=audit.get_payroll_date(
+				max(getdate(nowdate()), getdate(additional_salary.payroll_date))
+			),
+			submit=settings.submit_additional_salary,
+			refund=True,
+		)
+		return False, refund.name
+
+	additional_salary.flags.ignore_permissions = True
+	additional_salary.flags.ignore_links = True
+	additional_salary.cancel()
+	return False, None
 
 
 def is_paid_in_salary_slip(additional_salary: str) -> bool:
@@ -231,15 +293,26 @@ def get_employee_currency(employee: str, company: str) -> str:
 	) or frappe.get_cached_value("Company", company, "default_currency")
 
 
-def make_additional_salary(audit, component: str, amount: float, payroll_date, submit: bool = True):
+def make_additional_salary(
+	audit, component: str, amount: float, payroll_date, submit: bool = True, refund: bool = False
+):
 	"""Additional Salary for an audit. Only users who can submit or cancel the audit reach this,
-	so the Additional Salary itself is created without the user's payroll permissions."""
+	so the Additional Salary itself is created without the user's payroll permissions.
+
+	A refund is made while the audit is being cancelled, so its reference to the audit would fail
+	Frappe's cancelled-link check; its other links come from the audit and the settings. Link checks
+	also fill fetched fields, so they are set here: HRMS pays an Additional Salary only when its
+	type matches the component's."""
+	employee = frappe.db.get_value("Employee", audit.employee, ["employee_name", "department"], as_dict=True)
 	doc = frappe.new_doc("Additional Salary")
 	doc.update(
 		{
 			"employee": audit.employee,
 			"company": audit.company,
 			"salary_component": component,
+			"type": frappe.get_cached_value("Salary Component", component, "type"),
+			"employee_name": employee.employee_name,
+			"department": employee.department,
 			"amount": flt(amount, 2),
 			"payroll_date": payroll_date,
 			"currency": get_employee_currency(audit.employee, audit.company),
@@ -249,6 +322,7 @@ def make_additional_salary(audit, component: str, amount: float, payroll_date, s
 		}
 	)
 	doc.flags.ignore_permissions = True
+	doc.flags.ignore_links = refund
 	doc.insert()
 	if submit:
 		doc.submit()
