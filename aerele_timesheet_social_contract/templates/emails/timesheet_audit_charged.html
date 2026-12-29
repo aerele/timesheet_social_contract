@@ -10,7 +10,7 @@
 	<tr>
 		<td>{{ day.date | e }}<br>{{ day.weekday | e }}</td>
 		<td>{{ day.reason | e }}</td>
-		<td align="right">{{ day.amount | e }}</td>
+		<td align="right" style="white-space: nowrap;">{{ day.amount | e }}</td>
 	</tr>
 	{% endfor %}
 </table>
