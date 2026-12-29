@@ -18,7 +18,7 @@ frappe.ui.form.on("Timesheet Social Contract Settings", {
 	refresh(frm) {
 		if (!frm.doc.enabled) {
 			frm.dashboard.set_headline(
-				__("The weekly audit is off. Enable it to run every Sunday.")
+				__("The weekly audit is off. Enable it to run every Tuesday.")
 			);
 		}
 

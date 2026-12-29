@@ -1,0 +1,21 @@
+<p>{{ _("{0} has appealed the timesheet audit for {1}. The contribution is {2}.").format(employee_name, week, contribution) | e }}</p>
+<p>{{ _("Please review the appeal and add your vote.") }}</p>
+<p><b>{{ _("Reason given") }}</b></p>
+<div>{{ reason }}</div>
+{% if days %}
+<table class="table table-bordered" border="1" cellpadding="6" cellspacing="0" style="border-collapse: collapse;">
+	<tr>
+		<th align="left">{{ _("Day") }}</th>
+		<th align="left">{{ _("What the audit found") }}</th>
+		<th align="left">{{ _("Employee's explanation") }}</th>
+	</tr>
+	{% for day in days %}
+	<tr>
+		<td>{{ day.date | e }}<br>{{ day.weekday | e }}</td>
+		<td>{{ day.system_reason | e }}</td>
+		<td>{{ (day.explanation or "") | e }}</td>
+	</tr>
+	{% endfor %}
+</table>
+{% endif %}
+<p><a href="{{ link }}">{{ _("Open the appeal") }}</a></p>

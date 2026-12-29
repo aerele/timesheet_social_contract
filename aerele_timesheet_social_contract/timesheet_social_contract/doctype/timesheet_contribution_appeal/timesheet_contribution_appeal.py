@@ -19,6 +19,7 @@ from aerele_timesheet_social_contract.compliance import (
 	get_settings,
 	missing_vote_rows,
 )
+from aerele_timesheet_social_contract.notifications import queue_appeal_decided, queue_appeal_raised
 
 
 class TimesheetContributionAppeal(Document):
@@ -37,6 +38,9 @@ class TimesheetContributionAppeal(Document):
 		self.validate_votes()
 		self.set_decision()
 
+	def after_insert(self):
+		queue_appeal_raised(self.name)
+
 	def before_submit(self):
 		if not self.decision:
 			pending = [
@@ -48,6 +52,12 @@ class TimesheetContributionAppeal(Document):
 			if pending:
 				message += " " + _("Still undecided: {0}.").format(", ".join(pending))
 			frappe.throw(message)
+
+		if not (self.decision_remarks or "").strip():
+			frappe.throw(
+				_("Enter the panel's reason in Decision Remarks. It is emailed to the employee."),
+				frappe.MandatoryError,
+			)
 
 		for row in self.votes:
 			if not row.vote and (row.remarks or row.is_substitute):
@@ -67,6 +77,7 @@ class TimesheetContributionAppeal(Document):
 			)
 		elif self.decision == PARTLY_ACCEPTED:
 			self._waive_accepted_days()
+		queue_appeal_decided(self.name)
 
 	def on_cancel(self):
 		# Cancelling an appeal reverses its decision and charges the week exactly as the audit did.

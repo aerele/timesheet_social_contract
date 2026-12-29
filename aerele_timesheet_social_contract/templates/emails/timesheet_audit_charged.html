@@ -1,0 +1,27 @@
+<p>{{ _("Hi {0},").format(employee_name) | e }}</p>
+<p>{{ _("The weekly timesheet audit for {0} found days without an on-time timesheet. Your contribution for the week is {1}, deducted through payroll.").format(week, contribution) | e }}</p>
+<table class="table table-bordered" border="1" cellpadding="6" cellspacing="0" style="border-collapse: collapse;">
+	<tr>
+		<th align="left">{{ _("Day") }}</th>
+		<th align="left">{{ _("Reason") }}</th>
+		<th align="right">{{ _("Amount") }}</th>
+	</tr>
+	{% for day in days %}
+	<tr>
+		<td>{{ day.date | e }}<br>{{ day.weekday | e }}</td>
+		<td>{{ day.reason | e }}</td>
+		<td align="right" style="white-space: nowrap;">{{ day.amount | e }}</td>
+	</tr>
+	{% endfor %}
+</table>
+{% if cap_note %}<p>{{ cap_note | e }}</p>{% endif %}
+{% if can_appeal %}
+<p>
+	{% if appeal_by %}
+	{{ _("If you think this is wrong, raise an appeal from the audit by {0}.").format(appeal_by) | e }}
+	{% else %}
+	{{ _("If you think this is wrong, raise an appeal from the audit.") }}
+	{% endif %}
+</p>
+{% endif %}
+<p><a href="{{ link }}">{{ _("Open the audit") }}</a></p>

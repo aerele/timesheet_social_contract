@@ -54,6 +54,20 @@ def get_latest_auditable_week_end(settings, today=None) -> date:
 	return reference - timedelta(days=(reference.weekday() + 1) % 7)
 
 
+def get_weeks_to_audit(audited_weeks, latest_week_start: date, effective_from) -> list[date]:
+	"""Weeks (Mondays) the scheduled audit runs for, oldest first: every week since the first audited
+	one that has no audit at all, because a run was missed, and always the latest week. Weeks before
+	the first audited week, or before the effective date, are never picked up."""
+	audited = {getdate(week) for week in audited_weeks}
+	weeks = []
+	week = min(audited, default=latest_week_start)
+	while week < latest_week_start:
+		if week not in audited and week + timedelta(days=6) >= getdate(effective_from):
+			weeks.append(week)
+		week += timedelta(days=7)
+	return [*weeks, latest_week_start]
+
+
 def get_excluded_employees(settings) -> set[str]:
 	return {row.employee for row in settings.excluded_employees}
 
