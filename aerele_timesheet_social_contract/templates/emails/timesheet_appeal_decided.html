@@ -1,0 +1,22 @@
+<p>{{ _("Hi {0},").format(employee_name) | e }}</p>
+<p>{{ _("The panel has decided your appeal against the timesheet audit for {0}:").format(week) | e }} <b>{{ decision | e }}</b></p>
+<p><b>{{ _("Panel's reason") }}</b><br>{{ (reason or "") | e | replace("\n", "<br>") }}</p>
+{% if days %}
+<table class="table table-bordered" border="1" cellpadding="6" cellspacing="0" style="border-collapse: collapse;">
+	<tr>
+		<th align="left">{{ _("Day") }}</th>
+		<th align="left">{{ _("Decision") }}</th>
+	</tr>
+	{% for day in days %}
+	<tr>
+		<td>{{ day.date | e }}, {{ day.weekday | e }}</td>
+		<td>{{ day.decision | e }}</td>
+	</tr>
+	{% endfor %}
+</table>
+{% endif %}
+<p>
+	{{ _("Contribution before the appeal: {0}. Contribution now: {1}.").format(original, charged) | e }}
+	{% if reduced %}{{ _("Anything already deducted above this is refunded in the next payroll.") }}{% endif %}
+</p>
+<p><a href="{{ link }}">{{ _("Open the appeal") }}</a></p>

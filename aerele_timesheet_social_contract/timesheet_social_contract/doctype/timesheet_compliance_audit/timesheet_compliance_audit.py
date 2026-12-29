@@ -21,6 +21,7 @@ from aerele_timesheet_social_contract.compliance import (
 	split_contribution,
 	summarise_days,
 )
+from aerele_timesheet_social_contract.notifications import queue_audit_charged
 
 
 class TimesheetComplianceAudit(Document):
@@ -64,6 +65,10 @@ class TimesheetComplianceAudit(Document):
 	def on_submit(self):
 		if flt(self.contribution) > 0:
 			self.make_contribution_salary()
+			# After a partly accepted appeal the employee gets the panel's decision instead. An audit
+			# that restores the original charge (keep_amounts) is a new charge to them.
+			if not self.flags.reissued_by_appeal or self.flags.keep_amounts:
+				queue_audit_charged(self.name)
 
 	def on_cancel(self):
 		# Additional Salary and appeals point back at the audit; cancelling the audit handles them itself.
