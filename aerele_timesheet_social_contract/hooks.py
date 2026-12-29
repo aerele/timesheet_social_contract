@@ -44,7 +44,8 @@ doc_events = {
 
 scheduler_events = {
 	"cron": {
-		# Every Sunday at 00:30 (system time zone): audit the previous Monday to Sunday.
-		"30 0 * * 0": ["aerele_timesheet_social_contract.audit.run_weekly_audit"],
+		# Every Tuesday at 00:30 (system time zone): audit the Monday to Sunday that just ended.
+		# Sunday's timesheets can be submitted until the end of Monday.
+		"30 0 * * 2": ["aerele_timesheet_social_contract.audit.run_weekly_audit"],
 	}
 }
