@@ -2,6 +2,12 @@
 // For license information, please see license.txt
 
 const DECISION_COLORS = { Accepted: "green", "Partly Accepted": "orange", Rejected: "red" };
+const CHECK_COLORS = {
+	Correct: "green",
+	"Partly Correct": "orange",
+	"Not Correct": "red",
+	"Cannot Verify": "gray",
+};
 const PANEL_ROLE = "Timesheet Panel";
 const APPEAL_METHODS =
 	"aerele_timesheet_social_contract.timesheet_social_contract.doctype.timesheet_contribution_appeal.timesheet_contribution_appeal";
@@ -74,6 +80,7 @@ frappe.ui.form.on("Timesheet Contribution Appeal", {
 					const previous = entered[day.date] || {};
 					frm.add_child("missed_days", {
 						...day,
+						reason_type: previous.reason_type,
 						explanation: previous.explanation,
 						evidence: previous.evidence,
 					});
@@ -83,7 +90,44 @@ frappe.ui.form.on("Timesheet Contribution Appeal", {
 		});
 	},
 
+	show_analysis(frm) {
+		const text = (value) => frappe.utils.escape_html(value || "").replace(/\n/g, "<br>");
+		const rows = (frm.doc.missed_days || []).filter((row) => row.system_check);
+		if (!rows.length) {
+			frm.get_field("analysis_html").html("");
+			return;
+		}
+		const body = rows
+			.map(
+				(row) => `<tr>
+					<td style="white-space: nowrap">${frappe.datetime.str_to_user(row.date)}<br>${__(row.weekday)}</td>
+					<td>${text(row.reason_type) || "-"}${
+					row.type_identified
+						? `<div class="text-muted small">${__("Identified by the system")}</div>`
+						: ""
+				}</td>
+					<td style="white-space: nowrap"><span class="indicator-pill ${
+						CHECK_COLORS[row.system_check] || "gray"
+					}">${__(row.system_check)}</span></td>
+					<td>${text(row.system_analysis)}</td>
+				</tr>`
+			)
+			.join("");
+		frm.get_field("analysis_html").html(`
+			<p class="text-muted small">${__(
+				"The system checks if the reason matches ERP records. The panel decides if it excuses the delay."
+			)}</p>
+			<div class="table-responsive"><table class="table table-bordered">
+				<thead><tr>
+					<th>${__("Day")}</th><th>${__("Reason Type")}</th>
+					<th>${__("System Check")}</th><th>${__("Analysis")}</th>
+				</tr></thead>
+				<tbody>${body}</tbody>
+			</table></div>`);
+	},
+
 	refresh(frm) {
+		frm.trigger("show_analysis");
 		if (frm.doc.decision) {
 			let html = `<div class="indicator ${DECISION_COLORS[frm.doc.decision] || "gray"}">${__(
 				"Panel decision: {0}",

@@ -1,0 +1,154 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:reason_type",
+ "creation": "2026-12-30 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "reason_type",
+  "check_against",
+  "words",
+  "disabled"
+ ],
+ "fields": [
+  {
+   "fieldname": "reason_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Reason Type",
+   "reqd": 1,
+   "unique": 1,
+   "description": "Short and general, for example Power cut. Everyone can see this list, so write the details in your explanation."
+  },
+  {
+   "fieldname": "check_against",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Check Against",
+   "options": "\nLeave\nUnwell\nHoliday Work\nWrong Date\nCorrected Timesheet\nDraft Timesheet\nAudit Error\nERP Down\nTool Failed\nNo Record",
+   "permlevel": 1,
+   "description": "The records the system compares this reason with. Leave blank if unsure: the result is then Cannot Verify."
+  },
+  {
+   "fieldname": "words",
+   "fieldtype": "Small Text",
+   "label": "Words",
+   "permlevel": 1,
+   "description": "Words or short phrases that mean this reason, separated by commas, for example current illa, no power. An appeal that has all the words of a phrase gets this type."
+  },
+  {
+   "default": "0",
+   "fieldname": "disabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Disabled",
+   "permlevel": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-30 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Timesheet Social Contract",
+ "name": "Timesheet Appeal Reason",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "email": 0,
+   "export": 0,
+   "permlevel": 1,
+   "print": 0,
+   "read": 1,
+   "report": 0,
+   "share": 0,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Timesheet Panel"
+  },
+  {
+   "email": 0,
+   "export": 0,
+   "permlevel": 1,
+   "print": 0,
+   "read": 1,
+   "report": 0,
+   "share": 0,
+   "role": "Timesheet Panel",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "HR Manager"
+  },
+  {
+   "email": 0,
+   "export": 0,
+   "permlevel": 1,
+   "print": 0,
+   "read": 1,
+   "report": 0,
+   "share": 0,
+   "role": "HR Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 0,
+   "export": 0,
+   "print": 0,
+   "read": 1,
+   "report": 0,
+   "role": "Employee",
+   "share": 0
+  },
+  {
+   "email": 0,
+   "export": 0,
+   "permlevel": 1,
+   "print": 0,
+   "read": 1,
+   "report": 0,
+   "share": 0,
+   "role": "Employee"
+  }
+ ],
+ "quick_entry": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -112,10 +112,15 @@ def send_appeal_raised(name: str):
 					"date": formatdate(day.date),
 					"weekday": _(day.weekday),
 					"system_reason": day.system_reason,
+					"reason_type": day.reason_type,
+					"type_identified": day.type_identified,
 					"explanation": day.explanation,
+					"system_check": _(day.system_check) if day.system_check else "",
+					"system_analysis": (day.system_analysis or "").split("\n"),
 				}
 				for day in appeal.missed_days
 			],
+			"findings": (appeal.system_findings or "").splitlines(),
 		},
 	)
 

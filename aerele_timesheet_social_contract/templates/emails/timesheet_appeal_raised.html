@@ -8,14 +8,20 @@
 		<th align="left">{{ _("Day") }}</th>
 		<th align="left">{{ _("What the audit found") }}</th>
 		<th align="left">{{ _("Employee's explanation") }}</th>
+		<th align="left">{{ _("System check") }}</th>
 	</tr>
 	{% for day in days %}
 	<tr>
 		<td>{{ day.date | e }}<br>{{ day.weekday | e }}</td>
 		<td>{{ day.system_reason | e }}</td>
-		<td>{{ (day.explanation or "") | e }}</td>
+		<td>{% if day.reason_type %}<b>{{ day.reason_type | e }}</b>{% if day.type_identified %} ({{ _("identified by the system") }}){% endif %}<br>{% endif %}{{ (day.explanation or "") | e }}</td>
+		<td><b>{{ day.system_check | e }}</b>{% for line in day.system_analysis %}<br>{{ line | e }}{% endfor %}</td>
 	</tr>
 	{% endfor %}
 </table>
+<p>{{ _("The system checks if the reason matches ERP records. The panel decides if it excuses the delay.") }}</p>
 {% endif %}
+{% for line in findings %}
+<p>{{ line | e }}</p>
+{% endfor %}
 <p><a href="{{ link }}">{{ _("Open the appeal") }}</a></p>

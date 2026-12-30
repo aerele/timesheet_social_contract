@@ -9,10 +9,14 @@
   "weekday",
   "day_type",
   "system_reason",
+  "reason_type",
+  "type_identified",
   "explanation",
   "evidence",
+  "system_check",
   "decision",
   "section_evidence",
+  "system_analysis",
   "deadline",
   "first_submission",
   "column_break_hours",
@@ -25,7 +29,7 @@
    "fieldtype": "Date",
    "label": "Date",
    "in_list_view": 1,
-   "columns": 1,
+   "columns": 2,
    "read_only": 1
   },
   {
@@ -45,7 +49,25 @@
    "fieldtype": "Small Text",
    "label": "System Reason",
    "in_list_view": 1,
-   "columns": 3,
+   "columns": 2,
+   "read_only": 1
+  },
+  {
+   "fieldname": "reason_type",
+   "fieldtype": "Link",
+   "options": "Timesheet Appeal Reason",
+   "label": "Reason Type",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Set from your explanation when you save. Change it if it is wrong, add a new one if none fits, or clear it if you do not dispute this day."
+  },
+  {
+   "default": "0",
+   "depends_on": "type_identified",
+   "fieldname": "type_identified",
+   "fieldtype": "Check",
+   "label": "Type Identified by the System",
+   "no_copy": 1,
    "read_only": 1
   },
   {
@@ -53,14 +75,23 @@
    "fieldtype": "Small Text",
    "label": "Your Explanation",
    "in_list_view": 1,
-   "columns": 3
+   "columns": 2
   },
   {
    "fieldname": "evidence",
    "fieldtype": "Attach",
    "label": "Evidence",
    "in_list_view": 1,
-   "columns": 2
+   "columns": 1
+  },
+  {
+   "fieldname": "system_check",
+   "fieldtype": "Select",
+   "label": "System Check",
+   "options": "\nCorrect\nPartly Correct\nNot Correct\nCannot Verify",
+   "no_copy": 1,
+   "read_only": 1,
+   "description": "Whether ERP records support the reason. The panel decides if it excuses the delay."
   },
   {
    "fieldname": "decision",
@@ -76,6 +107,13 @@
    "fieldname": "section_evidence",
    "fieldtype": "Section Break",
    "label": "System Evidence"
+  },
+  {
+   "fieldname": "system_analysis",
+   "fieldtype": "Small Text",
+   "label": "System Analysis",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fieldname": "deadline",
@@ -109,7 +147,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-03 18:00:00.000000",
+ "modified": "2026-12-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timesheet Social Contract",
  "name": "Timesheet Appeal Day",
