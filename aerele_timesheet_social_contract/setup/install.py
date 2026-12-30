@@ -1,8 +1,10 @@
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 from aerele_timesheet_social_contract.compliance import PANEL_ROLE
+from aerele_timesheet_social_contract.reason_words import REASON_TYPES
 
 CUSTOM_FIELDS = {
 	"Timesheet Detail": [
@@ -54,6 +56,9 @@ def setup():
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	make_role()
 	make_salary_components()
+	make_reason_types()
+	# Without a change log, ERP cannot show what was edited in a draft after its deadline.
+	make_property_setter("Timesheet", None, "track_changes", 1, "Check", for_doctype=True)
 
 
 def make_role():
@@ -76,6 +81,19 @@ def make_salary_components():
 			}
 		)
 		doc.insert(ignore_permissions=True, ignore_if_duplicate=True)
+
+
+def make_reason_types():
+	"""Types the panel has changed or disabled since are left alone."""
+	for reason_type, check_against in REASON_TYPES.items():
+		if not frappe.db.exists("Timesheet Appeal Reason", reason_type):
+			frappe.get_doc(
+				{
+					"doctype": "Timesheet Appeal Reason",
+					"reason_type": reason_type,
+					"check_against": check_against,
+				}
+			).insert(ignore_permissions=True)
 
 
 def before_uninstall():

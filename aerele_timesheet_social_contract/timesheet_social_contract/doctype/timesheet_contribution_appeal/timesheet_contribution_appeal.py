@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, date_diff, formatdate, getdate, nowdate
 
+from aerele_timesheet_social_contract.appeal_check import CANNOT_VERIFY, check_appeal, load_records
 from aerele_timesheet_social_contract.compliance import (
 	ACCEPTED,
 	AUDIT_DAY_DOCTYPE,
@@ -20,19 +21,28 @@ from aerele_timesheet_social_contract.compliance import (
 	missing_vote_rows,
 )
 from aerele_timesheet_social_contract.notifications import queue_appeal_decided, queue_appeal_raised
+from aerele_timesheet_social_contract.reason_types import identify_reason_types, read_appeal
 
 
 class TimesheetContributionAppeal(Document):
 	def onload(self):
-		# Show the panel's empty vote rows as soon as a draft is opened; saving keeps them.
+		# Show the panel's empty vote rows and a fresh system check (leave may have been approved since)
+		# as soon as a draft is opened; saving keeps them.
 		if self.docstatus == 0 and self.audit:
 			self.set_vote_rows()
+			self.set_system_check()
 
 	def validate(self):
 		self.validate_audit()
-		if self.is_new() and not self.is_panel_amendment():
+		is_raised = self.is_new() and not self.is_panel_amendment()
+		if is_raised:
 			self.validate_appeal_window()
 		self.set_missed_days()
+		unread = self.get_unread_days()
+		is_checked = self.set_system_check(unread)
+		if is_raised and is_checked:
+			self.validate_reason_type()
+		self.show_identified_types(unread)
 		if self.docstatus == 0:
 			self.set_vote_rows()
 		self.validate_votes()
@@ -125,15 +135,73 @@ class TimesheetContributionAppeal(Document):
 			row.decision = results.get(getdate(row.date)) or ""
 
 	def set_missed_days(self):
-		"""The audit's late days with the system's evidence. The employee's explanation and evidence
-		are kept for the same date; the system's columns are always taken from the audit."""
+		"""The audit's late days with the system's evidence. The employee's reason type, explanation and
+		evidence are kept for the same date; the system's columns are always filled again."""
 		entered = {getdate(row.date): row for row in self.missed_days}
 		self.missed_days = []
 		for day in get_missed_day_rows(self.audit):
 			previous = entered.get(getdate(day["date"]))
 			if previous:
-				day.update(explanation=previous.explanation, evidence=previous.evidence)
+				day.update(
+					reason_type=previous.reason_type,
+					explanation=previous.explanation,
+					evidence=previous.evidence,
+				)
 			self.append("missed_days", day)
+
+	def get_unread_days(self) -> list:
+		"""The days whose reason type is still to be read from the employee's text. A type the employee
+		picked or cleared stays as it is, unless the day has no type and its text has changed."""
+		before = self.get_doc_before_save()
+		saved = {getdate(row.date): row for row in before.missed_days} if before else {}
+		is_reworded = not before or before.reason != self.reason
+		days = []
+		for row in self.missed_days:
+			old = saved.get(getdate(row.date))
+			is_same = row.reason_type and old and old.reason_type == row.reason_type
+			row.type_identified = cint(is_same and old.type_identified)
+			is_new_text = is_reworded or not old or (old.explanation or "") != (row.explanation or "")
+			if not row.reason_type and is_new_text:
+				days.append(row)
+
+		return days
+
+	def show_identified_types(self, days: list):
+		added = self.flags.added_reason_types or []
+		identified = [
+			"{0}: {1}{2}".format(
+				formatdate(row.date), row.reason_type, _(" (new)") if row.reason_type in added else ""
+			)
+			for row in days
+			if row.reason_type
+		]
+		if identified:
+			frappe.msgprint(
+				_("Reason type set from your text: {0}. You can change it in Missed Days.").format(
+					", ".join(identified)
+				),
+				alert=True,
+			)
+
+	def set_system_check(self, unread=()) -> bool:
+		"""Reads the reason type of the `unread` days and checks each day's reason against ERP records.
+		Returns False if that failed, which never blocks the appeal."""
+		if not self.missed_days:
+			self.system_findings = ""
+			return True
+
+		try:
+			records, readings = load_records(self), read_appeal(self)
+			self.flags.added_reason_types = identify_reason_types(records, readings, unread)
+			check_appeal(self, records, readings)
+			return True
+		except Exception:
+			self.log_error(_("Timesheet appeal reason not checked"))
+			for row in self.missed_days:
+				row.system_check = CANNOT_VERIFY
+				row.system_analysis = _("The check could not be completed. The error has been logged.")
+			self.system_findings = ""
+			return False
 
 	def set_vote_rows(self):
 		"""An empty row for each panel member and appealed day, so a member only picks a vote."""
@@ -227,6 +295,15 @@ class TimesheetContributionAppeal(Document):
 		posting_date = frappe.db.get_value(AUDIT_DOCTYPE, self.audit, "posting_date")
 		if date_diff(getdate(self.raised_on or nowdate()), getdate(posting_date)) > window:
 			frappe.throw(_("An appeal must be raised within {0} days of the audit.").format(window))
+
+	def validate_reason_type(self):
+		if self.missed_days and not any(row.reason_type for row in self.missed_days):
+			frappe.throw(
+				_(
+					"Your text does not say why the timesheet was late. Add your explanation or pick a Reason Type in Missed Days."
+				),
+				frappe.MandatoryError,
+			)
 
 	def validate_votes(self):
 		employee_user = frappe.db.get_value("Employee", self.employee, "user_id")

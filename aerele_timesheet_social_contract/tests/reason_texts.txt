@@ -1,0 +1,199 @@
+Part 1:
+F | My kid was admitted so I rushed to the hospital
+U | I had severe headache and slept early
+U | Migraine whole day
+U | Got food poisoning that night
+P | Current illa veetla, so timesheet podala
+I | Net work aagala bro
+P | EB power shutdown in our area till midnight
+D | The date got picked as yesterday by mistake
+D | I selected 13th instead of 12th in the form
+D | Filled for the 12th but it went under the 11th
+C | My lead asked me to change the task so I cancelled it and put a fresh one
+S | It was in draft, I thought I had submitted
+S | I clicked save and assumed that is enough
+R | I was not on leave, I worked from home but forgot to log
+L | I applied comp off for that day
+L | Half day permission taken for bank work
+L | I took casual leave but the system still charged me
+E | Site was throwing 502 when I tried to submit
+E | insider was not loading from 11 pm
+J | Jarvis created it with zero hours
+J | The bot said done but nothing was created
+H | I worked on Sunday for the client and filled it on Monday
+H | That day was Pongal holiday for us
+A | My timesheet was submitted before 12, audit shows late wrongly
+T | Was travelling back from client location in the night bus
+T | Cousin's marriage in native
+B | Go-live support till 3 am, no time to fill
+M | Laptop battery died and charger was at office
+R | New joiner, nobody told me about this rule
+O | Bike accident on the way home
+O | Heavy rain and flooding near my house
+N | Please check and do the needful
+D | I entered the wrong date and fixed it
+C | I had to cancel my timesheet and create it again
+U | I took leave as I had a fever
+F | My father was in hospital
+L | I was on leave for a wedding
+J | Jarvis failed with an error
+E | The ERP was down that night
+S | I saved it on time but forgot to submit it
+A | The audit has used a same-day deadline
+P | There was a power cut
+I | My wifi was not working
+M | My laptop crashed
+T | I was at a family function
+B | I was busy with a go-live
+R | I forgot to enter it
+R | I forgot to submit my timesheet
+T | I had to leave for my hometown
+B | Producton isue whole day
+O | I could not submit due to a water leak at home
+N | Please waive this
+N | Sorry for the delay, it will not happen again
+U | Was down with viral and took tablets and slept early, sorry for the dealy
+S | It was in draft only, i thought it is done
+O:Exam | I had my M.Tech semester exam next day morning and was preparing till late night
+E | erp site was showing 502 bad gateway till midnight
+L | Had taken comp off on 17th against the release weekend support, so didnt open anything that day
+N | Please remove the charge, it will not happen again
+T | Was on the way to Madurai by bus for my cousin's marriage, no chance to open laptop
+D | I have put 11 instead of 12 by mistake, the work was entered same evening itself
+P | No current in our area from 6pm to next day morning due to rain, UPS also drained
+B | Was stuck in client calls till 11.30 night and straight away slept
+J | Asked Jarvis to fill my timesheet and it said done, but nothing was created
+F | Appa ku chest pain vandhu hospital la admit pannom, adhan late
+R | I thought we can fill the whole week on friday, nobody told me its daily
+M | Got blue screen again and again, it was with IT team for two days
+A | Charge is calculated for a day where i have nothing pending, everything was in before 11 pm. pls check the log
+I | wifi was not working in my pg and mobile data also over
+C | My lead asked me to change the task hours, so i took back the submitted one and made a new one next day. The new one is showing late
+H | Came to office on Sunday for go live support, that day entry i filled on tuesday only
+O:Phone stolen | My phone was stolen in the bus and login OTP comes only to that number, spent the whole evening in police station
+N | sorry
+E | ERPNext open aagave illa, loading la ye irundhuchu. team la ellarukum same issue
+L | naan annaiku half day potutu kelambiten, so fill panna mudiyala
+U | udambu sari illa, romba thala vali and vomiting. adhan late aayiduchu
+I | Fiber cable got cut in our street due to metro work, provider restored it only next day
+D | date thappa select panniten, actual ah adhu monday oda timesheet
+F | My grandmother passed away, had to rush to native place that night
+O:Account disabled | My user id was disabled after the role change, admin enabled it back only on 17th
+S | Filled all the rows on 18-11-2026 night itself but final step was not done, status was still not Submitted. noticed only when the mail came
+R | marandhe poiten, next time correct ah panren
+P | veetla current illa, EB la complaint pannom aana next day dhan vandhuchu
+J | The time tracker extension which pushes my hours to ERP stopped syncing on 19 Nov, came to know only after seeing the charge
+H | saturday migration velai paathen, system adha late nu eduthuruku
+N | Kindly consider my appeal and waive off the amount for 12-11-2026. Thanks in advance.
+B | release tension la timesheet pakkam pogave mudiyala, continuous ah bug fix
+M | charger and motherboard both gone, got the replacement machine on 18th only
+C | Had to cancel and amend the entry because project was tagged wrongly, original one was submitted in time
+A | System has counted my 13 Nov entry as 2 days late but it was submitted on 14th morning, pls recheck the calculation
+T | akka kalyanam, full ah mandapam la dhan irundhen. sorry
+O:House flooded | Heavy rain and water entered our ground floor, whole night we were shifting things to upstairs
+E | Site was under maintenance in the evening when I tried, could not even get the login page. Kindly look into this
+F | My daughter had high temperature and I was in the emergency ward with her whole night, kindly excuse
+L | I was on approved casual leave on 10-11-2026 and came back only on 12th. Kindly consider.
+U | Food poisoning from previous night, i was on drips in the clinic till evening
+N | anna please indha oru thadava mattum vitudunga
+P | Transformer burst in my street, whole night we were sitting in dark and nothing could be charged
+D | Entry was created on time but the calendar picked previous month and i didnt notice, so it shows as missing for 16 Nov
+O:House shifting | andha naal veedu maathinom, packers late ah vandhanga, ellam set panna night 1 mani aachu
+I | net romba slow, oru page kooda load aagala, try panni try panni vituten
+R | Honestly it skipped my mind, no other reason. Will set a reminder from now.
+S | save panniten but submit button click pannala, ippo dhan paathen
+H | The entry is for Deepavali day, office was closed but client had an urgent issue so I worked from home and logged it later
+J | jarvis kitta sonnen timesheet poda, adhu error kaatitu vitruchu
+O:Project not created | New customer project was not yet created so i had nothing to choose in the project field. PM created it next day night only
+M | system on aagala, service ku kuduthuten. vera machine kedaikala
+C | first potta entry la hours wrong, adha cancel pannitu pudhusa potten
+B | Producton issue was going on whole day and I could not find even 5 mins for this, kindly consider this one time
+T | House warming function at my native on 15 Nov, was in train return journey in the night and reached late
+A | audit la en timesheet missing nu varudhu, but naan correct time ku submit panniruken. screenshot iruku
+O:Court hearing | Had to appear in court for our land case, hearing got over very late and then lawyer meeting also was there
+N | Sorry for the inconvenience caused, requesting you to kindly approve the same
+B | Release was on that day, I was on calls with the client till 1 am continuosly and after that directly slept
+U | Udambu sariyilla, rendu naal ah bed la than irunthen. Athan time ku poda mudiyala
+N | Please waive off the charge.
+D | I have submitted on time only but by mistake selected 11 instead of 12 in the calendar
+O:Account locked | My password got expired and the user was disabled after few wrong attempts. Admin enabled it only the next day evening
+P | EB cut from 6 to 11 in our area and by that time my battery backup also drained
+J | I asked Jarvis to create the timesheet and it replied done, but nothing was created in the system
+R | Next day kulla podanum nu theriyathu, monthly once potta pothum nu ninachen
+F | My grandfather passed away on 10th night and I had to leave to native immediately.
+S | It was in draft, i thought it was done. Only after seeing the mail I noticed that I never clicked the last button
+H | Office was closed for the festival but I had to do the production patch that day. So entry was made on the next working day
+M | Windows update got stuck at 35% whole evening, couldnt do anything
+L | I had availed comp off on 13-11-2026 against the previous weekend support, so there was no work to log for that day.
+E | Site open ae aagala boss, romba neram try pannen, server error than vanthuchu
+T | Was travelling to Madurai for my cousin's wedding, reached back very late night
+A | Hi Team, I submitted at 10.40 pm on the very next day which is within the allowed time. Still it is marked as late. Please recheck the timings from your side.
+I | WiFi router got spoiled on Tuesday evening and jio was not giving any data
+C | My lead asked me to change the project in the entry so I had to cancel and amend it. The original one was submitted same day itself, you can see in the history.
+N | Intha oru thadava mattum mannichidunga sir
+U | was having high temprature and body pain since morning, doctor told complete rest
+O:House shifting | we were moving to a new flat that day, everything was packed in boxes and I was with the packers till night
+B | Production issue la maatikiten, antha bug fix pannave rendu naal aachu
+S | timesheet filled on the same evening itself but status is still showing Draft. kindly consider
+R | It simply slipped my mind, will set a reminder from now
+D | The entry is there, please check under 10 Nov. It was actually meant for 9 Nov, picked wrongly
+F | Amma va hospital la admit pannirunthom, vera ethaiyum yosikka kooda time illa
+J | The VS Code extension which i use to push my time logs stopped syncing, came to know only after two days
+L | took permission from 3pm and went out, so could not fill it in the evening
+O:Flooding | Water entered our street after the heavy rain and we had to shift to the first floor of our neighbour's house with kids. Was not in a position to do anything else.
+I | Net romba slow, page load ae aagala. Morning office vanthu than potten
+E | was getting 502 bad gateway from 9 pm till I slept
+T | akka kalyanam, veedu fulla relatives. Timesheet poda mudiyala sorry
+C | first timesheet had wrong task, i cancled it and made new one. the new one is showing late
+N | please approve
+M | Laptop screen went blank suddenly and IT team took it for service. Got a replacement only on 17th.
+A | why 18th is late?? deadline is end of next day na, i did it on 19th 4 pm
+P | Current illa sir night fulla, transformer blast aagiduchu nu sonnanga
+H | 14th was Saturday. I came online only for the client go-live support and entered the hours on Monday evening after coming to office
+O:Passport appointment | Passport office la appointment irunthuchu, full day anga ye poiduchu
+U | Severe migraine, could not look at the screen after 5 pm. Sorry for the delay
+B | Had back to back demos and UAT support for two customers, hence could not find even 5 mins for this
+D | wrongly put 16 instead of 17 in the from time, so one day has two entries and the other day is empty
+J | jarvis kitta sonnen timesheet poda, athu error adichiduchu. naan gavanikkala
+L | Naan antha naal leave la irunthen, leave application kooda approve aagiduchu. Pls check
+N | Dear Team, I request you to kindly look into this and do the needful. Thanks in advance.
+S | Save panniten aana submit click panna marandhuten
+E | Good morning. When I tried to login in the night ERPNext was under maintenance and the same page was coming again and again, so I could enter it only the day after. Kindly do the needful.
+O:Project missing | The new customer project was not yet created so I had nothing to select in the project field. PM added it only on 12th and I submitted immediately after that
+R | I thought we have time till end of the week to fill. I am new here, joined last week only
+I | my broadband was not working due to fibre cut, and mobile signal also very weak in my area
+F | father had chest pain, was sitting outside the ICU whole night. Kindly excuse this one time
+C | Had to redo the entry because the hours were overlapping. Old one is cancelled, the amended one has the new creation date thats why
+T | It was my daughter's first birthday function and I was with the guests till late. Next day also cleaning and sending off people.
+H | Sunday velai senjen deployment kaga, athuku late nu charge potruku
+A | The charge is for 16-11-2026 but my timesheet for that day is submitted on 16th itself. Audit has picked it wrongly.
+M | System hang aagi on ae aagala, service ku kuduthuruken
+O:Phone stolen | Somebody took my mobile in the bus, so I couldnt get the OTP to sign in. New sim came after 2 days
+P | No electricity at home due to the cyclone wind, inverter also gave up after some time
+N | Sorry, it won't happen again. Kindly consider my appeal
+O:Exam | I had my part time M.Sc semester exam on 19 Nov and was preparing till late night
+Part 2:
+2026-11-12=L, 2026-11-13=P | I was on leave on 12 Nov and there was a power cut on 13 Nov
+2026-11-12=P, 2026-11-13=P | Power cut on 12 and 13 Nov
+2026-11-12=L, 2026-11-13=I | On 12 Nov, I was on leave. Next, 13-11-2026: no internet
+2026-11-11=C, 2026-11-13=C | I cancelled the timesheets of 11 Nov and 13 Nov to add the task
+2026-11-12=U, 2026-11-13=I | 12-11-2026 had high temperature and was taking rest, 13-11-2026 broadband was down in my area full day
+2026-11-12=B, 2026-11-13=S | Thursday was in UAT with client till late night, 13 Nov entry i filled but it stayed in draft. Kindly consider both
+2026-11-10=F, 2026-11-17=R | 10 Nov my uncle expired and i had to leave immediately. 17 Nov simply i forgot, my mistake
+2026-11-09=L, 2026-11-10=M | 9th Monday comp off eduthen, Tuesday laptop boot aagala so IT kitta kuduthuten
+2026-11-14=H, 2026-11-16=E | 14th was saturday, i came for server migration and entered it later. For 16th the ERP page was giving internal server error whole night
+2026-11-18=D, 2026-11-19=J | For 18/11 i selected 17 by mistake so it looks like missing. 19/11 jarvis told timesheet is submitted but it was not
+2026-11-12=P, 2026-11-13=T | 12th evening EB shutdown, current vandhadhu next day dhan. 13th thambi engagement ku Trichy poiten, sorry for the delay
+2026-11-16=C, 2026-11-18=A | nov 16 - cancelled and put again as the activity type was wrong. nov 18 - i have submitted on 19th evening itself, so pls check why it is marked late
+2026-11-11=O:Visa interview, 2026-11-12=B | On 11.11.2026 had visa interview at the consulate and my token came only by evening, on 12.11.2026 was held up in sprint demo and two back to back deployments
+2026-11-19=I, 2026-11-20=U | 19th net illa, tower problem. Adutha naal stomach pain nala seekiram thoongiten, please consider
+2026-11-12=U, 2026-11-13=P | 12-11-2026 I was down with viral fever. 13-11-2026 there was no current in my area till midnight.
+2026-11-12=S, 2026-11-13=B | For Thursday i filled it but it stayed in draft only. Friday was full day client release so didnt get time
+2026-11-10=I, 2026-11-11=F | 10th veetla net work aagala. 11th appa ku accident, hospital la irunthen
+2026-11-16=L, 2026-11-17=R | 16 Nov I was on comp off. 17 Nov honestly I just forgot, sorry for that
+2026-11-14=H, 2026-11-16=E | Saturday the 14th was not a working day, I just helped the support team for few hours. On Monday ERP was throwing internal server error whenever i tried
+2026-11-18=D, 2026-11-19=M | 18/11 - entry is there but the date was choosen as 17. 19/11 - laptop keyboard and touchpad stopped working, had to wait for IT
+2026-11-13=O:Vehicle breakdown, 2026-11-16=U | Friday night bike nadu vazhila ninnuduchu, mechanic kedaikala, veetuku pogave 1 mani aachu. Monday sema thalaivali and vomiting, thoongiten
+2026-11-09=T, 2026-11-10=J | On 9th I was in the train returning from native after a house warming function, and for the 10th I told Jarvis to submit it but it didn't go through
+2026-11-17=F, 2026-11-18=L | Wednesday I had taken half day and left at 1. The day before that, Tuesday, my uncle expired and we were all at his house. Please consider both the days.
+2026-11-19=A, 2026-11-20=C | Nov 19 is marked late but I submitted it on 20th morning, that is before the cut off. Nov 20 one I had to cancel as the activity type was wrong and created it again

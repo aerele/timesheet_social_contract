@@ -16,6 +16,9 @@
   "reason",
   "evidence",
   "missed_days",
+  "section_analysis",
+  "analysis_html",
+  "system_findings",
   "section_panel",
   "votes",
   "decision",
@@ -95,7 +98,26 @@
    "fieldtype": "Table",
    "label": "Missed Days",
    "options": "Timesheet Appeal Day",
-   "description": "Filled from the audit: each late day with the system's evidence. Add your explanation and evidence for each day."
+   "description": "Filled from the audit: each late day with the system's evidence. Write your explanation and add evidence for each day you dispute. The reason type is set from your explanation when you save; you can change it."
+  },
+  {
+   "fieldname": "section_analysis",
+   "fieldtype": "Section Break",
+   "label": "System Analysis",
+   "depends_on": "eval:!doc.__islocal"
+  },
+  {
+   "fieldname": "analysis_html",
+   "fieldtype": "HTML",
+   "label": "Analysis"
+  },
+  {
+   "fieldname": "system_findings",
+   "fieldtype": "Small Text",
+   "label": "Earlier Appeals and Other Findings",
+   "no_copy": 1,
+   "read_only": 1,
+   "depends_on": "system_findings"
   },
   {
    "fieldname": "section_panel",
@@ -150,7 +172,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-29 18:00:00.000000",
+ "modified": "2026-12-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Timesheet Social Contract",
  "name": "Timesheet Contribution Appeal",
